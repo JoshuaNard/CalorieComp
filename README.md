@@ -9,7 +9,7 @@ make install
 make start
 ```
 
-Open [http://localhost:3000](http://localhost:3000). `make build` creates the production PWA in `dist/`, and `make test` runs Vitest.
+Open [http://localhost:3000](http://localhost:3000). `bun run build` creates the production PWA in `dist/`, and `make test` runs Vitest.
 
 The frontend provides account registration/sign-in, Google Health connection, recent data sync, and friend request management. Fitbit/Google Health values appear after a real provider connection and sync.
 
@@ -28,30 +28,40 @@ The API lives in `backend/` and is served on port 8000. Settings are split into 
 
 ### Local setup
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first. Copy `.env.example` to `.env`; its local host and CORS values are for development. Replace the commented sample domains with your actual domains for production and set `DJANGO_SETTINGS_MODULE=config.settings.production`. To run locally, configure the Google Health credentials below, then start PostgreSQL and migrate:
+Install Bun, uv, and Docker Compose. Copy `.env.example` to `.env`; set the local Django secret and Google Health OAuth credentials if you plan to test a real provider connection. Then run:
 
 ```sh
 cp .env.example .env
 make api-install
-make db-up
-make api-migrate
+make install
 ```
 
-In separate terminals run `make api` and `make start`. The web app is at port 3000 and proxies `/api` requests to Django at port 8000.
-
-The health endpoint is available at [http://localhost:8000/api/health/](http://localhost:8000/api/health/). PostgreSQL is provided by `compose.yaml`; stop it with `make db-down`. Run Django's checks and tests with `make api-check` and `make api-test`. Python dependencies are pinned in `pyproject.toml`; `make api-install` generates `uv.lock` and syncs the environment.
-
-### Google Health / Fitbit setup
-
-Fitbit's legacy Web API has been turned off. Fitbit device data is now accessed through the Google Health API and Google OAuth. Create a Google Cloud project, enable Google Health API, create a Web application OAuth client, and add the callback URL from `GOOGLE_HEALTH_REDIRECT_URI` to its authorized redirect URIs. Add your Google account as a test user while the consent screen is in Testing. The Google Health profile must already be linked to that Google account in the Google Health app.
-
-Set `GOOGLE_HEALTH_CLIENT_ID` and `GOOGLE_HEALTH_CLIENT_SECRET` in `.env`. Generate a token encryption key with:
+Generate a token encryption key and put it in `.env`:
 
 ```sh
 uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Put the result in `GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY`. Keep it stable and private; changing it makes stored provider tokens unreadable.
+Put the result in `GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY` in `.env`. Keep it stable and private; changing it makes stored provider tokens unreadable.
+
+Build and start the Django API and PostgreSQL containers with:
+
+```sh
+make build-up
+```
+
+The API runs on port 8000. Database migrations run automatically when the API container starts. In another terminal, run `make start` to start the Vite app on port 3000. The frontend proxies `/api` requests to Django.
+
+Use `make shell` to open a shell in the running API container and `make down` to stop the containers. `make down` preserves the PostgreSQL volume. The database alone can be started with `make db-up`.
+
+The health endpoint is available at [http://localhost:8000/api/health/](http://localhost:8000/api/health/). Use `make api-test` for backend tests (SQLite, mocked Google responses), `bun run test` for frontend tests, and `make api-check` for Django checks. `make api-install` prepares the host uv environment for tests and checks.
+
+### Google Health / Fitbit setup
+
+Fitbit's legacy Web API has been turned off. Fitbit device data is now accessed through the Google Health API and Google OAuth. Create a Google Cloud project, enable Google Health API, create a Web application OAuth client, and add the callback URL from `GOOGLE_HEALTH_REDIRECT_URI` to its authorized redirect URIs. Add your Google account as a test user while the consent screen is in Testing. The Google Health profile must already be linked to that Google account in the Google Health app.
+
+Set `GOOGLE_HEALTH_CLIENT_ID` and `GOOGLE_HEALTH_CLIENT_SECRET` in `.env`.
+
 
 ### Try the API locally
 

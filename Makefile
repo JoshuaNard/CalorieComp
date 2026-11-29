@@ -1,4 +1,4 @@
-.PHONY: install dev build test preview clean api-install db-up db-down api api-test api-migrate api-check
+.PHONY: install start build up build-up down shell test preview clean api-install db-up db-down api api-test api-migrate api-check
 
 UV_CACHE_DIR ?= /tmp/caloriecomp-uv-cache
 
@@ -9,7 +9,19 @@ start:
 	bun run dev
 
 build:
-	bun run build
+	docker compose build api
+
+up: build
+	docker compose up -d
+
+build-up:
+	docker compose up -d --build
+
+down:
+	docker compose down
+
+shell:
+	docker compose exec api /bin/sh
 
 test:
 	bun run test
@@ -27,11 +39,10 @@ api-install:
 db-up:
 	docker compose up -d db
 
-db-down:
-	docker compose down
+db-down: down
 
 api-migrate:
-	UV_CACHE_DIR=$(UV_CACHE_DIR) uv run python backend/manage.py migrate
+	docker compose exec api uv run python backend/manage.py migrate
 
 api:
 	UV_CACHE_DIR=$(UV_CACHE_DIR) uv run python backend/manage.py runserver 0.0.0.0:8000
