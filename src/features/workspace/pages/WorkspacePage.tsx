@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Heart } from 'lucide-react'
+import { Activity, Footprints, Heart, MoonStar, Sparkles } from 'lucide-react'
+import { Badge } from '../../../components/ui/badge'
 import { apiRequest } from '../../../shared/api/client'
 import StatusMessage from '../../../shared/components/StatusMessage'
 import FriendsPanel from '../components/FriendsPanel'
@@ -124,13 +125,16 @@ function WorkspacePage({ token, onSignOut }: Props) {
   return <main className="workspace-page">
     <WorkspaceHeader username={account.username} onSignOut={signOut}/>
     <div className="workspace-content">
-      <div className="welcome-copy"><div className="workspace-kicker">YOUR SPACE</div><h1>Better, together.</h1><p>Connect your Google Health account, then invite friends to join you.</p></div>
+      <section className="welcome-copy">
+        <div className="welcome-heading"><div><div className="workspace-kicker"><span className="live-dot"/>YOUR FIELD NOTES <span>·</span> A SPACE TO GROW</div><h1>A little better,<br/><em>day by day.</em></h1><p>Small habits add up. Bring your people along for the walk.</p></div><div className="welcome-stamp" aria-hidden="true"><span>GOOD</span><Activity size={30}/><span>ENERGY</span></div></div>
+        <div className="rhythm-strip" aria-label="Your wellbeing areas"><div><Footprints size={15}/><span>MOVE</span><i/></div><div><MoonStar size={15}/><span>REST</span><i/></div><div><Sparkles size={15}/><span>THRIVE</span><i/></div></div>
+      </section>
       {message && <StatusMessage kind="success">{message}</StatusMessage>}
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
       <GoogleHealthCard connected={connected} busy={busy} onConnect={connectGoogleHealth} onSync={syncHealth}/>
       {connected && <HealthRecords records={records}/>}
       <FriendsPanel friends={friends} incoming={requests.incoming} outgoing={requests.outgoing} busy={busy} onAdd={sendFriendRequest} onRespond={respondToRequest}/>
-      <p className="privacy-note"><Heart size={13}/> Your health records are private by default. Friend connections do not share health data.</p>
+      <p className="privacy-note"><Heart size={13}/> Your health records are private by default. Friend connections do not share health data.<Badge variant="muted">YOUR DATA, YOUR CALL</Badge></p>
     </div>
   </main>
 }

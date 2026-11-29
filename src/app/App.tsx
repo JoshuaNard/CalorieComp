@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AuthPage from '../features/auth/pages/AuthPage'
 import WorkspacePage from '../features/workspace/pages/WorkspacePage'
+import { ThemeProvider } from '../shared/theme/ThemeProvider'
 import './App.css'
 
 const TOKEN_KEY = 'caloriecomp-token'
@@ -18,11 +19,9 @@ function App() {
     setToken('')
   }
 
-  return <div className="app-root">
-    {token
-      ? <WorkspacePage token={token} onSignOut={signOut} />
-      : <AuthPage onAuthenticated={signIn} />}
-  </div>
+  return <ThemeProvider><div className="app-root">
+    {token ? <WorkspacePage token={token} onSignOut={signOut} /> : <AuthPage onAuthenticated={signIn} />}
+  </div></ThemeProvider>
 }
 
 export default App
