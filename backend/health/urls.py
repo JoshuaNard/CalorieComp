@@ -1,5 +1,27 @@
 from django.urls import path
 
-from .views import health_check
+from .views import (
+    api_login,
+    api_logout,
+    current_user,
+    google_health_callback,
+    google_health_connect,
+    google_health_status,
+    google_health_sync,
+    health_check,
+    health_data,
+    register,
+)
 
 urlpatterns = [path("health/", health_check, name="health-check")]
+urlpatterns += [
+    path("auth/register/", register, name="register"),
+    path("auth/login/", api_login, name="api-login"),
+    path("auth/logout/", api_logout, name="api-logout"),
+    path("auth/me/", current_user, name="current-user"),
+    path("providers/google-health/connect/", google_health_connect, name="google-health-connect"),
+    path("providers/google-health/callback/", google_health_callback, name="google-health-callback"),
+    path("providers/google-health/status/", google_health_status, name="google-health-status"),
+    path("providers/google-health/sync/", google_health_sync, name="google-health-sync"),
+    path("health-data/", health_data, name="health-data"),
+]

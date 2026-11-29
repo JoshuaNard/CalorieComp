@@ -20,6 +20,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "corsheaders",
+    "rest_framework",
+    "rest_framework.authtoken",
     "health",
 ]
 
@@ -74,3 +76,28 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.TokenAuthentication",
+    ],
+}
+
+GOOGLE_HEALTH_CLIENT_ID = env("GOOGLE_HEALTH_CLIENT_ID", default="")
+GOOGLE_HEALTH_CLIENT_SECRET = env("GOOGLE_HEALTH_CLIENT_SECRET", default="")
+GOOGLE_HEALTH_REDIRECT_URI = env(
+    "GOOGLE_HEALTH_REDIRECT_URI",
+    default="http://localhost:8000/api/providers/google-health/callback/",
+)
+GOOGLE_HEALTH_SCOPES = env.list(
+    "GOOGLE_HEALTH_SCOPES",
+    default=[
+        "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly",
+        "https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly",
+        "https://www.googleapis.com/auth/googlehealth.sleep.readonly",
+    ],
+)
+GOOGLE_HEALTH_DATA_TYPES = env.list(
+    "GOOGLE_HEALTH_DATA_TYPES",
+    default=["steps", "distance", "active-energy-burned", "sleep"],
+)
