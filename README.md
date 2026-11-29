@@ -6,7 +6,7 @@ A friendly health competition app. The current frontend is a Vite + React + Type
 
 ```sh
 make install
-make dev
+make start
 ```
 
 Open [http://localhost:3000](http://localhost:3000). `make build` creates the production PWA in `dist/`, and `make test` runs Vitest.

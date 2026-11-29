@@ -3,7 +3,7 @@
 install:
 	bun install
 
-dev:
+start:
 	bun run dev
 
 build:
