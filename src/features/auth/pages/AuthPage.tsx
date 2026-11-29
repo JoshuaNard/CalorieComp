@@ -7,7 +7,6 @@ import StatusMessage from '../../../shared/components/StatusMessage'
 import { Button } from '../../../components/ui/button'
 import { Card, CardContent } from '../../../components/ui/card'
 import { Input } from '../../../components/ui/input'
-import ThemeToggle from '../../../shared/theme/ThemeToggle'
 import './AuthPage.css'
 
 type Props = { onAuthenticated: (token: string) => void }
@@ -41,7 +40,7 @@ function AuthPage({ onAuthenticated }: Props) {
   }
 
   return <main className="auth-page">
-    <div className="auth-topbar"><Brand/><ThemeToggle/></div>
+    <div className="auth-topbar"><Brand/></div>
     <div className="auth-layout">
       <section className="auth-story">
         <div className="story-eyebrow"><span/> SMALL STEPS, STRONGER TOGETHER</div>

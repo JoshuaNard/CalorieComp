@@ -12,20 +12,20 @@
   --card-foreground: #ede8d9;
   --popover: #30352d;
   --popover-foreground: #ede8d9;
-  --primary: #f08bb4;
-  --primary-foreground: #351521;
+  --primary: #ff75b3;
+  --primary-foreground: #292322;
   --secondary: #49313d;
   --secondary-foreground: #f8ddea;
   --muted: #393038;
   --muted-foreground: #c5b4bd;
-  --accent: #4b4128;
-  --accent-foreground: #ffe795;
+  --accent: #fcf2be;
+  --accent-foreground: #292322;
   --destructive: #ed9283;
-  --destructive-foreground: #291313;
+  --destructive-foreground: #381b1b;
   --success: #b6d58a;
   --border: #51404a;
   --input: #594650;
-  --ring: #f08bb4;
+  --ring: #ff75b3;
 }
 
 @theme inline {
@@ -63,4 +63,4 @@ body { min-width: 320px; min-height: 100vh; margin: 0; background: var(--backgro
 button, input { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }
-::selection { background: #90b79866; }
+::selection { background: #ff75b366; }
