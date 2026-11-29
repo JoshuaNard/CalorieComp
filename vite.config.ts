@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
@@ -16,11 +16,16 @@ export default defineConfig({
         background_color: '#f8f9f6',
         display: 'standalone',
         start_url: '/',
-        icons: [
-          { src: '/pwa-192.svg', sizes: '192x192', type: 'image/svg+xml' },
-        ],
+        icons: [{ src: '/pwa-192.svg', sizes: '192x192', type: 'image/svg+xml' }],
       },
     }),
   ],
-  server: { port: 3000 },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
+  },
+  server: {
+    port: 3000,
+    proxy: { '/api': 'http://localhost:8000' },
+  },
 })

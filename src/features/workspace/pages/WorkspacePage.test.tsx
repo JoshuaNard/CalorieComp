@@ -1,0 +1,31 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import WorkspacePage from './WorkspacePage'
+
+function response(data: unknown) {
+  return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } })
+}
+
+describe('WorkspacePage', () => {
+  it('loads the current account, provider state, and accepted friends', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input)
+      if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
+      if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
+      if (path.endsWith('/friends/')) return response({ friends: [{ username: 'maya' }] })
+      return response({ incoming: [], outgoing: [] })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
+    expect(await screen.findByText('jordan')).toBeInTheDocument()
+    expect(screen.getByText('maya')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /sync last 7 days/i })).toBeInTheDocument()
+  })
+
+  it('returns to sign-in when the saved token is no longer valid', async () => {
+    const onSignOut = vi.fn()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })))
+    render(<WorkspacePage token="expired-token" onSignOut={onSignOut}/>)
+    await waitFor(() => expect(onSignOut).toHaveBeenCalledOnce())
+  })
+})

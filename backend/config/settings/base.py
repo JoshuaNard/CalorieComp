@@ -85,10 +85,12 @@ REST_FRAMEWORK = {
 
 GOOGLE_HEALTH_CLIENT_ID = env("GOOGLE_HEALTH_CLIENT_ID", default="")
 GOOGLE_HEALTH_CLIENT_SECRET = env("GOOGLE_HEALTH_CLIENT_SECRET", default="")
+GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY = env("GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY", default="")
 GOOGLE_HEALTH_REDIRECT_URI = env(
     "GOOGLE_HEALTH_REDIRECT_URI",
     default="http://localhost:8000/api/providers/google-health/callback/",
 )
+WEB_APP_URL = env("WEB_APP_URL", default="http://localhost:3000/")
 GOOGLE_HEALTH_SCOPES = env.list(
     "GOOGLE_HEALTH_SCOPES",
     default=[

@@ -4,8 +4,10 @@ import hashlib
 import secrets
 
 from django.conf import settings
-from django.contrib.auth import authenticate, get_user_model, login
+from django.contrib.auth import authenticate, get_user_model
 from django.http import JsonResponse
+from django.shortcuts import redirect
+from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 from rest_framework import status
@@ -13,9 +15,8 @@ from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.authentication import TokenAuthentication
 
-from .models import GoogleHealthConnection, HealthRecord, OAuthState
+from .models import Friendship, GoogleHealthConnection, HealthRecord, OAuthState
 from .services import (
     build_authorization_url,
     exchange_authorization_code,
@@ -24,6 +25,12 @@ from .services import (
     serialize_record,
     sync_daily_health,
 )
+
+
+def friendship_pair_query(first_user, second_user):
+    return Q(requester=first_user, recipient=second_user) | Q(
+        requester=second_user, recipient=first_user
+    )
 
 
 def _api_errors(view):
@@ -140,11 +147,7 @@ def google_health_callback(request):
     credentials = exchange_authorization_code(code, state)
     identity = identity_for_access_token(credentials.token)
     connection = save_connection(oauth_state.user, credentials, identity)
-    return Response({
-        "status": "connected",
-        "health_user_id": connection.health_user_id,
-        "legacy_fitbit_user_id": connection.legacy_fitbit_user_id,
-    })
+    return redirect(f"{settings.WEB_APP_URL.rstrip('/')}?google_health=connected")
 
 
 @api_view(["GET"])
@@ -199,3 +202,108 @@ def health_data(request):
     if data_type:
         records = records.filter(data_type=data_type)
     return Response({"results": [serialize_record(record) for record in records]})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def friend_requests(request):
+    if request.method == "POST":
+        username = request.data.get("username", "").strip()
+        if not username:
+            return Response({"error": "username is required"}, status=400)
+        User = get_user_model()
+        try:
+            recipient = User.objects.get(username=username)
+        except User.DoesNotExist:
+            return Response({"error": "user not found"}, status=404)
+        if recipient.pk == request.user.pk:
+            return Response({"error": "you cannot add yourself as a friend"}, status=400)
+        existing = Friendship.objects.filter(
+            friendship_pair_query(request.user, recipient)
+        ).first()
+        if existing:
+            if existing.status == Friendship.Status.ACCEPTED:
+                return Response({"error": "you are already friends"}, status=409)
+            if existing.status == Friendship.Status.PENDING:
+                return Response({"error": "a friend request already exists"}, status=409)
+            existing.requester = request.user
+            existing.recipient = recipient
+            existing.status = Friendship.Status.PENDING
+            existing.save(update_fields=["requester", "recipient", "status", "updated_at"])
+            friendship = existing
+        else:
+            friendship = Friendship.objects.create(requester=request.user, recipient=recipient)
+        return Response(
+            {"id": friendship.id, "status": friendship.status, "username": recipient.username},
+            status=201,
+        )
+
+    incoming = Friendship.objects.filter(
+        recipient=request.user,
+        status=Friendship.Status.PENDING,
+    ).select_related("requester")
+    outgoing = Friendship.objects.filter(
+        requester=request.user,
+        status=Friendship.Status.PENDING,
+    ).select_related("recipient")
+    return Response({
+        "incoming": [
+            {"id": item.id, "username": item.requester.username, "created_at": item.created_at}
+            for item in incoming
+        ],
+        "outgoing": [
+            {"id": item.id, "username": item.recipient.username, "created_at": item.created_at}
+            for item in outgoing
+        ],
+    })
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def respond_to_friend_request(request, request_id):
+    action = request.data.get("action")
+    if action not in ("accept", "decline"):
+        return Response({"error": "action must be accept or decline"}, status=400)
+    try:
+        friendship = Friendship.objects.get(
+            id=request_id,
+            recipient=request.user,
+            status=Friendship.Status.PENDING,
+        )
+    except Friendship.DoesNotExist:
+        return Response({"error": "pending friend request not found"}, status=404)
+    friendship.status = (
+        Friendship.Status.ACCEPTED if action == "accept" else Friendship.Status.DECLINED
+    )
+    friendship.save(update_fields=["status", "updated_at"])
+    return Response({"id": friendship.id, "status": friendship.status})
+
+
+@api_view(["GET", "DELETE"])
+@permission_classes([IsAuthenticated])
+def friends(request):
+    accepted = Friendship.objects.filter(status=Friendship.Status.ACCEPTED).filter(
+        Q(requester=request.user) | Q(recipient=request.user)
+    ).select_related("requester", "recipient")
+    if request.method == "DELETE":
+        username = request.query_params.get("username", "")
+        User = get_user_model()
+        try:
+            friend = User.objects.get(username=username)
+        except User.DoesNotExist:
+            return Response({"error": "friend not found"}, status=404)
+        deleted, _ = Friendship.objects.filter(
+            friendship_pair_query(request.user, friend), status=Friendship.Status.ACCEPTED
+        ).delete()
+        if not deleted:
+            return Response({"error": "accepted friendship not found"}, status=404)
+        return Response(status=204)
+
+    return Response({"friends": [
+        {
+            "username": (
+                item.recipient.username if item.requester_id == request.user.id else item.requester.username
+            )
+        }
+        for item in accepted
+    ]})

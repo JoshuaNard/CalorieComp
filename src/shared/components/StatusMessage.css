@@ -1,0 +1,1 @@
+.status-message{padding:10px 12px;border-radius:8px;display:flex;align-items:center;gap:8px;font-size:10px;line-height:1.5;margin:14px 0}.status-message.error{background:#fff0ee;color:#a65346;border:1px solid #f4dfdb}.status-message.success{background:#edf5e7;color:#526f41;border:1px solid #e0ead6}

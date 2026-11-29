@@ -10,7 +10,10 @@ from .views import (
     google_health_sync,
     health_check,
     health_data,
+    friend_requests,
+    friends,
     register,
+    respond_to_friend_request,
 )
 
 urlpatterns = [path("health/", health_check, name="health-check")]
@@ -24,4 +27,7 @@ urlpatterns += [
     path("providers/google-health/status/", google_health_status, name="google-health-status"),
     path("providers/google-health/sync/", google_health_sync, name="google-health-sync"),
     path("health-data/", health_data, name="health-data"),
+    path("friends/", friends, name="friends"),
+    path("friends/requests/", friend_requests, name="friend-requests"),
+    path("friends/requests/<int:request_id>/respond/", respond_to_friend_request, name="respond-friend-request"),
 ]

@@ -2,14 +2,12 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import json
 from datetime import date, timedelta
 from urllib.parse import urlencode
 
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
-from django.utils import timezone as django_timezone
 from google_auth_oauthlib.flow import Flow
 
 from .models import GoogleHealthConnection, HealthRecord
@@ -49,11 +47,11 @@ def build_authorization_url(state: str) -> str:
     return f"{GOOGLE_AUTH_URI}?{urlencode(params)}"
 
 
-def exchange_authorization_code(code: str):
+def exchange_authorization_code(code: str, state: str):
     flow = Flow.from_client_config(
         oauth_client_config(),
         scopes=requested_scopes(),
-        state=None,
+        state=state,
         redirect_uri=settings.GOOGLE_HEALTH_REDIRECT_URI,
     )
     flow.fetch_token(code=code)
@@ -61,6 +59,9 @@ def exchange_authorization_code(code: str):
 
 
 def _fernet() -> Fernet:
+    configured_key = settings.GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY
+    if configured_key:
+        return Fernet(configured_key.encode("ascii"))
     digest = hashlib.sha256(settings.SECRET_KEY.encode("utf-8")).digest()
     return Fernet(base64.urlsafe_b64encode(digest))
 
@@ -81,14 +82,20 @@ def save_connection(user, credentials, identity: dict) -> GoogleHealthConnection
     if not health_user_id:
         raise ValueError("Google Health identity response did not include a health user ID")
     scopes = list(credentials.scopes or requested_scopes())
+    previous = GoogleHealthConnection.objects.filter(user=user).first()
+    refresh_token = credentials.refresh_token or (
+        decrypt_token(previous.refresh_token_encrypted)
+        if previous and previous.refresh_token_encrypted
+        else None
+    )
     connection, _ = GoogleHealthConnection.objects.update_or_create(
         user=user,
         defaults={
             "health_user_id": health_user_id,
             "legacy_fitbit_user_id": identity.get("legacyUserId", ""),
             "access_token_encrypted": encrypt_token(credentials.token),
-            "refresh_token_encrypted": encrypt_token(credentials.refresh_token)
-            if credentials.refresh_token
+            "refresh_token_encrypted": encrypt_token(refresh_token)
+            if refresh_token
             else "",
             "token_expiry": credentials.expiry,
             "granted_scopes": scopes,
