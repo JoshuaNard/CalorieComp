@@ -1,0 +1,14 @@
+[project]
+name = "caloriecomp-api"
+version = "0.1.0"
+description = "Django API for CalorieComp"
+requires-python = ">=3.12"
+dependencies = [
+    "django==5.1.4",
+    "django-cors-headers==4.6.0",
+    "django-environ==0.11.2",
+    "psycopg[binary]==3.2.3",
+]
+
+[tool.uv]
+package = false
