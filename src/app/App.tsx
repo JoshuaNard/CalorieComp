@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import AuthPage from '../features/auth/pages/AuthPage'
-import WorkspacePage from '../features/workspace/pages/WorkspacePage'
-import { ThemeProvider } from '../shared/theme/ThemeProvider'
-import './App.css'
+import AuthPage from '@/features/auth/pages/AuthPage/AuthPage'
+import WorkspacePage from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
+import { ThemeProvider } from '@/shared/theme/ThemeProvider/ThemeProvider'
+import '@/app/App.css'
 
 const TOKEN_KEY = 'caloriecomp-token'
 

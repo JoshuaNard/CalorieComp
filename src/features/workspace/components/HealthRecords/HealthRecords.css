@@ -1,0 +1,18 @@
+.record-list { margin-top: 12px; }
+
+.record-row {
+  display: grid;
+  grid-template-columns: 100px 1fr minmax(110px, auto);
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.record-row span { color: var(--muted-foreground); }
+.record-row strong { text-transform: capitalize; }
+.record-row code { overflow-wrap: anywhere; }
+
+@media (max-width: 480px) {
+  .record-row { grid-template-columns: 90px 1fr; }
+  .record-row code { grid-column: 2; }
+}

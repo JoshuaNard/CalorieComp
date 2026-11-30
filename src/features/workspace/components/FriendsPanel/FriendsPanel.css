@@ -1,0 +1,31 @@
+.friend-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.friend-form input { min-width: 0; }
+
+.friend-group { margin-top: 12px; }
+
+.friend-group h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+.friend-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  border-top: 1px solid var(--border);
+}
+
+.friend-row strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.friend-row small, .empty-friends { color: var(--muted-foreground); }

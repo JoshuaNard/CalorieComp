@@ -1,0 +1,18 @@
+.feature-card {
+  margin-bottom: 12px;
+}
+
+.feature-card h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.feature-card p {
+  margin: 8px 0 0;
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 480px) {
+  .ant-card.feature-card .ant-card-body { padding: 16px; }
+}
