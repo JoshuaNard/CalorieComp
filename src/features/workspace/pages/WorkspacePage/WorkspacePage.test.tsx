@@ -12,6 +12,9 @@ describe('WorkspacePage', () => {
       const path = String(input)
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
       if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
+      if (path.includes('/health-data/?')) {
+        return response({ results: [{ date: '2026-11-28', type: 'steps', value: { count: 3000 } }] })
+      }
       if (path.endsWith('/friends/')) return response({ friends: [{ username: 'maya' }] })
       return response({ incoming: [], outgoing: [] })
     })
@@ -20,6 +23,36 @@ describe('WorkspacePage', () => {
     expect(await screen.findByText('jordan')).toBeInTheDocument()
     expect(screen.getByText('maya')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /sync last 7 days/i })).toBeInTheDocument()
+    expect(await screen.findByText('steps')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/providers/google-health/sync/', expect.anything())
+  })
+
+  it('imports recent records automatically after Google Health connects', async () => {
+    window.history.replaceState({}, '', '/?google_health=connected')
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input)
+      calls.push(path)
+      if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
+      if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
+      if (path.endsWith('/providers/google-health/sync/')) return response({ synced_records: 1 })
+      if (path.includes('/health-data/?')) {
+        return response({ results: [{ date: '2026-11-28', type: 'steps', value: { count: 3000 } }] })
+      }
+      if (path.endsWith('/friends/')) return response({ friends: [] })
+      return response({ incoming: [], outgoing: [] })
+    }))
+
+    try {
+      render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
+      expect(await screen.findByText('steps')).toBeInTheDocument()
+      expect(calls.slice(-2)).toEqual([
+        '/api/providers/google-health/sync/',
+        expect.stringContaining('/api/health-data/?'),
+      ])
+    } finally {
+      window.history.replaceState({}, '', '/')
+    }
   })
 
   it('returns to sign-in when the saved token is no longer valid', async () => {

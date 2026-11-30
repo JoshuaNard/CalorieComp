@@ -58,10 +58,18 @@ The health endpoint is available at [http://localhost:8000/api/health/](http://l
 
 ### Google Health / Fitbit setup
 
-Fitbit's legacy Web API has been turned off. Fitbit device data is now accessed through the Google Health API and Google OAuth. Create a Google Cloud project, enable Google Health API, create a Web application OAuth client, and add the callback URL from `GOOGLE_HEALTH_REDIRECT_URI` to its authorized redirect URIs. Add your Google account as a test user while the consent screen is in Testing. The Google Health profile must already be linked to that Google account in the Google Health app.
+Visitors choose **Sign in with Google**, select an account, and grant CalorieComp read-only Google Health access. CalorieComp then imports the last seven days of available records. Visitors need a Google Health profile linked to that account for Google to provide data. Existing CalorieComp users can also connect Google Health from the dashboard to keep their current account.
 
-Set `GOOGLE_HEALTH_CLIENT_ID` and `GOOGLE_HEALTH_CLIENT_SECRET` in `.env`.
+#### Website launch
 
+1. In your production Google Cloud project, enable **Google Health API** and create a **Web application** OAuth client for your website. Set the Google Auth Platform audience to **External** and declare the three read-only Health scopes in `.env.example` under **Data Access**.
+2. Register the exact HTTPS callback URI, such as `https://your-site.example/api/providers/google-health/callback/`. Serve the API through the website's `/api` route so the OAuth callback can use the same browser session.
+3. Complete the production consent screen, including the app's homepage and privacy policy, and submit it for Google's restricted-scope verification. Publish the production OAuth configuration for visitors to sign in without being on a test-user list. [Google Health app verification](https://developers.google.com/health/app-verification)
+4. On the backend, set `GOOGLE_HEALTH_CLIENT_ID`, `GOOGLE_HEALTH_CLIENT_SECRET`, `GOOGLE_HEALTH_REDIRECT_URI`, `GOOGLE_HEALTH_TOKEN_ENCRYPTION_KEY`, and `WEB_APP_URL`. Apply database migrations during deployment. Keep the OAuth secret and encryption key server-side.
+
+#### Local development
+
+Use a separate Google Cloud project and OAuth client in **Testing**. Add developer accounts as test users, register `http://localhost:8000/api/providers/google-health/callback/`, and open the PWA at `http://localhost:3000`. Set the development credentials in `.env` and start the backend with `docker compose up -d api`. The API container applies migrations at startup. Refresh tokens for Health scopes expire after seven days in Testing. [Google Health OAuth setup](https://developers.google.com/health/setup) · [Token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)
 
 ### Try the API locally
 

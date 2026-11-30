@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import base64
 import hashlib
-from datetime import date, timedelta
+from datetime import UTC, date, timedelta
 from urllib.parse import urlencode
 
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
+from django.utils import timezone
+from google.auth.exceptions import RefreshError
 from google_auth_oauthlib.flow import Flow
 
 from .models import GoogleHealthConnection, HealthRecord
@@ -34,28 +36,47 @@ def oauth_client_config() -> dict:
     }
 
 
-def build_authorization_url(state: str) -> str:
+def sign_in_scopes():
+    return ["openid", "https://www.googleapis.com/auth/userinfo.email", *requested_scopes()]
+
+
+def build_authorization_url(state: str, *, sign_in=False) -> str:
     params = {
         "client_id": settings.GOOGLE_HEALTH_CLIENT_ID,
         "redirect_uri": settings.GOOGLE_HEALTH_REDIRECT_URI,
         "response_type": "code",
-        "scope": " ".join(requested_scopes()),
+        "scope": " ".join(sign_in_scopes() if sign_in else requested_scopes()),
         "state": state,
         "access_type": "offline",
         "include_granted_scopes": "true",
     }
+    if sign_in:
+        params["prompt"] = "consent"
+        params.pop("include_granted_scopes")
     return f"{GOOGLE_AUTH_URI}?{urlencode(params)}"
 
 
-def exchange_authorization_code(code: str, state: str):
+def exchange_authorization_code(code: str, state: str, *, sign_in=False):
     flow = Flow.from_client_config(
         oauth_client_config(),
-        scopes=requested_scopes(),
+        scopes=sign_in_scopes() if sign_in else requested_scopes(),
         state=state,
         redirect_uri=settings.GOOGLE_HEALTH_REDIRECT_URI,
     )
-    flow.fetch_token(code=code)
+    flow.fetch_token(code=code, timeout=20)
     return flow.credentials
+
+
+def google_sign_in_identity(credentials):
+    from google.auth.transport.requests import Request
+    from google.oauth2 import id_token
+
+    if not credentials.id_token:
+        raise ValueError("Google did not return an identity token")
+    claims = id_token.verify_oauth2_token(credentials.id_token, Request(), settings.GOOGLE_HEALTH_CLIENT_ID)
+    if not claims.get("sub") or claims.get("email_verified") is not True:
+        raise ValueError("Google did not return a verified account")
+    return claims
 
 
 def _fernet() -> Fernet:
@@ -77,12 +98,21 @@ def decrypt_token(token: str) -> str:
         raise ValueError("Stored Google Health token could not be decrypted") from exc
 
 
+def _stored_expiry(expiry):
+    if expiry is not None and timezone.is_naive(expiry):
+        return expiry.replace(tzinfo=UTC)
+    return expiry
+
+
 def save_connection(user, credentials, identity: dict) -> GoogleHealthConnection:
-    health_user_id = identity.get("healthUserId") or identity.get("name", "").split("/")[-1]
+    health_user_id = identity.get("healthUserId")
     if not health_user_id:
         raise ValueError("Google Health identity response did not include a health user ID")
-    scopes = list(credentials.scopes or requested_scopes())
+    granted_scopes = getattr(credentials, "granted_scopes", None) or credentials.scopes or requested_scopes()
+    scopes = [scope for scope in granted_scopes if scope in requested_scopes()]
     previous = GoogleHealthConnection.objects.filter(user=user).first()
+    if previous and previous.health_user_id != health_user_id:
+        raise ValueError("Reconnect with the Google account already linked to this CalorieComp account")
     refresh_token = credentials.refresh_token or (
         decrypt_token(previous.refresh_token_encrypted)
         if previous and previous.refresh_token_encrypted
@@ -97,7 +127,7 @@ def save_connection(user, credentials, identity: dict) -> GoogleHealthConnection
             "refresh_token_encrypted": encrypt_token(refresh_token)
             if refresh_token
             else "",
-            "token_expiry": credentials.expiry,
+            "token_expiry": _stored_expiry(credentials.expiry),
             "granted_scopes": scopes,
         },
     )
@@ -118,6 +148,9 @@ def authorized_credentials(connection: GoogleHealthConnection):
     from google.oauth2.credentials import Credentials
     from google.auth.transport.requests import Request
 
+    expiry = connection.token_expiry
+    if expiry is not None and timezone.is_aware(expiry):
+        expiry = expiry.astimezone(UTC).replace(tzinfo=None)
     credentials = Credentials(
         token=decrypt_token(connection.access_token_encrypted),
         refresh_token=decrypt_token(connection.refresh_token_encrypted)
@@ -127,14 +160,19 @@ def authorized_credentials(connection: GoogleHealthConnection):
         client_id=settings.GOOGLE_HEALTH_CLIENT_ID,
         client_secret=settings.GOOGLE_HEALTH_CLIENT_SECRET,
         scopes=connection.granted_scopes,
-        expiry=connection.token_expiry,
+        expiry=expiry,
     )
     if credentials.expired:
         if not credentials.refresh_token:
             raise ValueError("Google Health connection expired; reconnect the account")
-        credentials.refresh(Request())
+        try:
+            credentials.refresh(Request())
+        except RefreshError as exc:
+            if exc.retryable:
+                raise
+            raise ValueError("Google Health access expired. Reconnect your Google account.") from exc
         connection.access_token_encrypted = encrypt_token(credentials.token)
-        connection.token_expiry = credentials.expiry
+        connection.token_expiry = _stored_expiry(credentials.expiry)
         if credentials.refresh_token:
             connection.refresh_token_encrypted = encrypt_token(credentials.refresh_token)
         connection.save(

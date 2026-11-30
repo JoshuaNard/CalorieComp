@@ -7,6 +7,27 @@ function response(data: unknown, status = 200) {
 }
 
 describe('AuthPage', () => {
+  it('completes Google sign-in using the verifier from the originating tab', async () => {
+    window.history.replaceState({}, '', '/?google_sign_in=complete')
+    sessionStorage.setItem('caloriecomp-google-verifier', 'tab-verifier')
+    const fetchMock = vi.fn().mockResolvedValue(response({ token: 'app-token' }))
+    vi.stubGlobal('fetch', fetchMock)
+    const onAuthenticated = vi.fn()
+
+    try {
+      render(<AuthPage onAuthenticated={onAuthenticated}/>)
+      await waitFor(() => expect(onAuthenticated).toHaveBeenCalledWith('app-token'))
+      expect(fetchMock).toHaveBeenCalledWith('/api/auth/google/finish/', expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ verifier: 'tab-verifier' }),
+      }))
+      expect(window.location.search).toBe('?google_health=connected')
+      expect(sessionStorage.getItem('caloriecomp-google-verifier')).toBeNull()
+    } finally {
+      window.history.replaceState({}, '', '/')
+    }
+  })
+
   it('registers with the account API and passes the token to its parent', async () => {
     const fetchMock = vi.fn().mockResolvedValue(response({ token: 'new-token', username: 'jordan' }, 201))
     vi.stubGlobal('fetch', fetchMock)

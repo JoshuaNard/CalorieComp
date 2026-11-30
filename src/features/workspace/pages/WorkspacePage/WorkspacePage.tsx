@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '@/shared/api/client'
 import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
 import FriendsPanel from '@/features/workspace/components/FriendsPanel/FriendsPanel'
@@ -20,6 +20,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const importOnLoad = useRef(new URLSearchParams(window.location.search).get('google_health') === 'connected')
 
   const refreshFriends = useCallback(async () => {
     const [friendList, friendRequests] = await Promise.all([
@@ -30,22 +31,53 @@ function WorkspacePage({ token, onSignOut }: Props) {
     setRequests(friendRequests)
   }, [token])
 
+  const loadHealth = useCallback(async (sync: boolean) => {
+    if (sync) setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const end = new Date()
+      const start = new Date()
+      start.setDate(end.getDate() - 6)
+      const toDate = (value: Date) => value.toISOString().slice(0, 10)
+      if (sync) await apiRequest('/providers/google-health/sync/', token, {
+        method: 'POST', body: JSON.stringify({ start: toDate(start), end: toDate(end) }),
+      })
+      const result = await apiRequest<{ results: HealthRecord[] }>(`/health-data/?start=${toDate(start)}&end=${toDate(end)}`, token)
+      setRecords(result.results)
+      if (sync) setMessage(`Loaded ${result.results.length} daily health records.`)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not sync health data.')
+    } finally {
+      if (sync) setBusy(false)
+    }
+  }, [token])
+
   useEffect(() => {
     const callbackStatus = new URLSearchParams(window.location.search).get('google_health')
-    if (callbackStatus === 'connected') setMessage('Google Health is connected. Sync your latest data when you are ready.')
     if (callbackStatus) window.history.replaceState({}, '', window.location.pathname)
+    let active = true
     Promise.all([
       apiRequest<Account>('/auth/me/', token),
       apiRequest<{ connected: boolean }>('/providers/google-health/status/', token),
       apiRequest<{ friends: FriendSummary[] }>('/friends/', token),
       apiRequest<Requests>('/friends/requests/', token),
     ]).then(([me, status, friendList, friendRequests]) => {
+      if (!active) return
       setAccount(me)
       setConnected(status.connected)
       setFriends(friendList.friends)
       setRequests(friendRequests)
-    }).catch(() => onSignOut())
-  }, [token, onSignOut])
+      if (status.connected) {
+        const shouldImport = importOnLoad.current
+        importOnLoad.current = false
+        void loadHealth(shouldImport)
+      }
+    }).catch(() => {
+      if (active) onSignOut()
+    })
+    return () => { active = false }
+  }, [token, onSignOut, loadHealth])
 
   async function connectGoogleHealth() {
     setBusy(true)
@@ -55,28 +87,6 @@ function WorkspacePage({ token, onSignOut }: Props) {
       window.location.assign(result.authorization_url)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not start Google Health sign in.')
-      setBusy(false)
-    }
-  }
-
-  async function syncHealth() {
-    setBusy(true)
-    setError('')
-    setMessage('')
-    try {
-      const end = new Date()
-      const start = new Date()
-      start.setDate(end.getDate() - 6)
-      const toDate = (value: Date) => value.toISOString().slice(0, 10)
-      await apiRequest('/providers/google-health/sync/', token, {
-        method: 'POST', body: JSON.stringify({ start: toDate(start), end: toDate(end) }),
-      })
-      const result = await apiRequest<{ results: HealthRecord[] }>(`/health-data/?start=${toDate(start)}&end=${toDate(end)}`, token)
-      setRecords(result.results)
-      setMessage(`Loaded ${result.results.length} daily health records.`)
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not sync health data.')
-    } finally {
       setBusy(false)
     }
   }
@@ -126,7 +136,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       <h1>Overview</h1>
       {message && <StatusMessage kind="success">{message}</StatusMessage>}
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      <GoogleHealthCard connected={connected} busy={busy} onConnect={connectGoogleHealth} onSync={syncHealth}/>
+      <GoogleHealthCard connected={connected} busy={busy} onConnect={connectGoogleHealth} onSync={() => loadHealth(true)}/>
       {connected && <HealthRecords records={records}/>}
       <FriendsPanel friends={friends} incoming={requests.incoming} outgoing={requests.outgoing} busy={busy} onAdd={sendFriendRequest} onRespond={respondToRequest}/>
       <p className="privacy-note">Your health records are private and aren’t shared with friends.</p>
