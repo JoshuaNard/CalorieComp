@@ -285,7 +285,10 @@ def google_health_status(request):
     try:
         connection = request.user.google_health_connection
     except GoogleHealthConnection.DoesNotExist:
-        return Response({"connected": False})
+        result = {"connected": False}
+        if settings.DEBUG and request.user.health_records.filter(source=HealthRecord.MOCK_SOURCE).exists():
+            result["mock_data"] = True
+        return Response(result)
     return Response({
         "connected": True,
         "health_user_id": connection.health_user_id,
