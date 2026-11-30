@@ -1,4 +1,4 @@
-import { Button, Card, Input } from 'antd'
+import { Alert, Button, Card, Input } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiRequest } from '@/shared/api/client'
@@ -7,7 +7,22 @@ import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
 import '@/features/auth/pages/AuthPage/AuthPage.css'
 
 type Props = { onAuthenticated: (token: string) => void }
+const GOOGLE_HEALTH_PROFILE_REQUIRED = Symbol('Google Health profile required')
 const GOOGLE_VERIFIER_KEY = 'caloriecomp-google-verifier'
+
+const googleSignInErrors: Record<string, string> = {
+  expired: 'The Google sign-in session expired. Start again from this page.',
+  denied: 'Google did not complete authorization. Try signing in again.',
+  scope_denied: 'Google did not grant every permission CalorieComp needs. Sign in again and allow the requested access.',
+  oauth_unreachable: 'CalorieComp could not reach the Google OAuth token service. Try again shortly.',
+  oauth_exchange: 'The Google OAuth token exchange failed. Ask the site owner to check the OAuth client, callback URL, and requested scopes.',
+  google_identity: 'CalorieComp could not verify your Google account identity. Try signing in again.',
+  health_api_disabled: 'Google Health API is disabled for this app. Ask the site owner to enable it in the Google Cloud project used for sign-in.',
+  health_access: 'The Google Health API refused access. Check that the API is enabled in the OAuth project and the requested Health permissions are granted.',
+  health_unavailable: 'CalorieComp could not read your profile from the Google Health API. Try again shortly.',
+  account_disabled: 'Your CalorieComp account is disabled.',
+  account_save: 'Google authorized access, but CalorieComp could not save your account connection. Please contact the site owner.',
+}
 
 type AuthResponse = { token: string; username: string }
 
@@ -16,7 +31,7 @@ function AuthPage({ onAuthenticated }: Props) {
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState<string | typeof GOOGLE_HEALTH_PROFILE_REQUIRED>('')
   const [busy, setBusy] = useState(false)
 
   const [googleBusy, setGoogleBusy] = useState(false)
@@ -32,8 +47,16 @@ function AuthPage({ onAuthenticated }: Props) {
 
     const verifier = sessionStorage.getItem(GOOGLE_VERIFIER_KEY)
     sessionStorage.removeItem(GOOGLE_VERIFIER_KEY)
-    if (result !== 'complete' || !verifier) {
-      setError('Google sign-in could not be completed. Try again and allow the requested Google Health permissions.')
+    if (result === 'health_profile') {
+      setError(GOOGLE_HEALTH_PROFILE_REQUIRED)
+      return
+    }
+    if (result !== 'complete') {
+      setError(Object.hasOwn(googleSignInErrors, result) ? googleSignInErrors[result] : 'Google sign-in could not be completed. Try again.')
+      return
+    }
+    if (!verifier) {
+      setError('The original sign-in tab could not be verified. Start again and finish in the same tab.')
       return
     }
 
@@ -93,7 +116,19 @@ function AuthPage({ onAuthenticated }: Props) {
         <Button block type="primary" disabled={busy} loading={googleBusy} onClick={signInWithGoogle}>Sign in with Google</Button>
         <p>Use the same account as in the Google Health app to import steps, distance, active energy, and sleep.</p>
       </div>
-      {error && <StatusMessage kind="error">{error}</StatusMessage>}
+      {error === GOOGLE_HEALTH_PROFILE_REQUIRED ? (
+        <Alert
+          className="status-message"
+          type="info"
+          title="Set up Google Health to import your data"
+          description={
+            <>
+              <p>Open the Google Health app with the same Google account you just used. Create a Health profile or move your existing Fitbit account to Google, then return here and try again.</p>
+              <a href="https://fitbit.google.com/auth/signup" target="_blank" rel="noopener noreferrer">Set up Google Health</a>
+            </>
+          }
+        />
+      ) : error && <StatusMessage kind="error">{error}</StatusMessage>}
       <form className="auth-form" onSubmit={submit}>
         <label>Username<Input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
         {mode === 'register' && <label>Email <span className="optional">(optional)</span><Input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>}

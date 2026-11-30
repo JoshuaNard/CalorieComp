@@ -28,6 +28,27 @@ describe('AuthPage', () => {
     }
   })
 
+  it.each([
+    ['health_profile', true],
+    ['health_api_disabled', false],
+    ['health_unavailable', false],
+  ])('offers Health setup only when Google reports an unlinked account (%s)', async (reason, showSetup) => {
+    window.history.replaceState({}, '', `/?google_sign_in=${reason}`)
+    try {
+      render(<AuthPage onAuthenticated={vi.fn()}/>)
+      const alert = await screen.findByRole('alert')
+      const setupLink = screen.queryByRole('link', { name: 'Set up Google Health' })
+      if (showSetup) {
+        expect(alert).toHaveTextContent('Set up Google Health to import your data')
+        expect(setupLink).toHaveAttribute('href', 'https://fitbit.google.com/auth/signup')
+      } else {
+        expect(setupLink).not.toBeInTheDocument()
+      }
+    } finally {
+      window.history.replaceState({}, '', '/')
+    }
+  })
+
   it('registers with the account API and passes the token to its parent', async () => {
     const fetchMock = vi.fn().mockResolvedValue(response({ token: 'new-token', username: 'jordan' }, 201))
     vi.stubGlobal('fetch', fetchMock)

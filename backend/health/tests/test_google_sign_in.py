@@ -5,11 +5,12 @@ from urllib.parse import parse_qs, urlparse
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from requests import HTTPError, Response
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from ..models import GoogleAccount
-from ..services import decrypt_token
+from ..services import GoogleScopeDenied, decrypt_token, exchange_authorization_code, sign_in_scopes
 
 
 @override_settings(GOOGLE_HEALTH_CLIENT_ID="client-id", GOOGLE_HEALTH_CLIENT_SECRET="secret")
@@ -53,5 +54,48 @@ class GoogleSignInTests(TestCase):
     def test_denied_consent_returns_to_app_without_a_session_token(self):
         state, verifier = self.start()
         callback = self.client.get(reverse("google-health-callback"), {"state": state, "error": "access_denied"})
-        self.assertRedirects(callback, "http://localhost:3000?google_sign_in=failed", fetch_redirect_response=False)
+        self.assertRedirects(callback, "http://localhost:3000?google_sign_in=denied", fetch_redirect_response=False)
         self.assertEqual(self.client.post(reverse("google-sign-in-finish"), {"verifier": verifier}).status_code, 400)
+
+    @patch("health.views.google_sign_in_identity", return_value={"sub": "google-subject"})
+    @patch("health.views.exchange_authorization_code", return_value=SimpleNamespace(token="google-access"))
+    @patch("health.views.identity_for_access_token")
+    def test_health_api_permission_failure_is_distinct_from_oauth_failure(self, identity, exchange, claims):
+        response = Response()
+        response.status_code = 403
+        identity.side_effect = HTTPError("upstream detail", response=response)
+        state, _ = self.start()
+        with self.assertLogs("health.views", level="WARNING") as logs:
+            callback = self.client.get(reverse("google-health-callback"), {"state": state, "code": "code"})
+        self.assertRedirects(callback, "http://localhost:3000?google_sign_in=health_access", fetch_redirect_response=False)
+        self.assertNotIn("upstream detail", str(logs.output))
+        self.assertFalse(GoogleAccount.objects.exists())
+
+    @patch("health.views.google_sign_in_identity", return_value={"sub": "google-subject"})
+    @patch("health.views.exchange_authorization_code", return_value=SimpleNamespace(token="google-access"))
+    @patch("health.views.identity_for_access_token")
+    def test_unlinked_google_health_account_gets_profile_setup_message(self, identity, exchange, claims):
+        response = Response()
+        response.status_code = 400
+        with patch.object(response, "json", return_value={"error": {"details": [{"reason": "ACCOUNT_NOT_LINKED"}]}}):
+            identity.side_effect = HTTPError("upstream detail", response=response)
+            state, _ = self.start()
+            with self.assertLogs("health.views", level="WARNING"):
+                callback = self.client.get(reverse("google-health-callback"), {"state": state, "code": "code"})
+        self.assertRedirects(callback, "http://localhost:3000?google_sign_in=health_profile", fetch_redirect_response=False)
+        self.assertFalse(GoogleAccount.objects.exists())
+
+    @patch("health.services.Flow.from_client_config")
+    def test_oauth_allows_additional_scopes_but_requires_requested_scopes(self, flow_factory):
+        flow = flow_factory.return_value
+        required_scopes = sign_in_scopes()
+        warning = Warning("OAuthlib scope change")
+        warning.new_scope = {*required_scopes, "additional-scope"}
+        warning.token = {"scope": list(warning.new_scope)}
+        flow.fetch_token.side_effect = warning
+        self.assertEqual(exchange_authorization_code("code", "state", sign_in=True), flow.credentials)
+        self.assertEqual(flow.oauth2session.token, warning.token)
+
+        warning.new_scope.remove(required_scopes[-1])
+        with self.assertRaises(GoogleScopeDenied):
+            exchange_authorization_code("code", "state", sign_in=True)

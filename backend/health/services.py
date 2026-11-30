@@ -56,14 +56,32 @@ def build_authorization_url(state: str, *, sign_in=False) -> str:
     return f"{GOOGLE_AUTH_URI}?{urlencode(params)}"
 
 
+class GoogleScopeDenied(ValueError):
+    pass
+
+
 def exchange_authorization_code(code: str, state: str, *, sign_in=False):
+    scopes = sign_in_scopes() if sign_in else requested_scopes()
     flow = Flow.from_client_config(
         oauth_client_config(),
-        scopes=sign_in_scopes() if sign_in else requested_scopes(),
+        scopes=scopes,
         state=state,
         redirect_uri=settings.GOOGLE_HEALTH_REDIRECT_URI,
     )
-    flow.fetch_token(code=code, timeout=20)
+    try:
+        flow.fetch_token(code=code, timeout=20)
+    except Warning as exc:
+        # OAuthlib also reports a scope change when Google adds a scope.
+        if not hasattr(exc, "token") or not hasattr(exc, "new_scope"):
+            raise
+        if not set(scopes).issubset(exc.new_scope):
+            raise GoogleScopeDenied("Google did not grant every requested permission") from exc
+        flow.oauth2session.token = exc.token
+    granted_scopes = flow.oauth2session.token.get("scope")
+    if isinstance(granted_scopes, str):
+        granted_scopes = granted_scopes.split()
+    if granted_scopes is not None and not set(scopes).issubset(granted_scopes):
+        raise GoogleScopeDenied("Google did not grant every requested permission")
     return flow.credentials
 
 
