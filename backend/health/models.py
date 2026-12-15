@@ -30,6 +30,8 @@ class GoogleAccount(models.Model):
 
 
 class HealthRecord(TimestampedModel):
+    MOCK_SOURCE = "mock"
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

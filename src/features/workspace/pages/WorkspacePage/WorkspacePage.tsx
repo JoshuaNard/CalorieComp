@@ -14,6 +14,7 @@ type Requests = { incoming: FriendRequest[]; outgoing: FriendRequest[] }
 function WorkspacePage({ token, onSignOut }: Props) {
   const [account, setAccount] = useState<Account | null>(null)
   const [connected, setConnected] = useState(false)
+  const [mockData, setMockData] = useState(false)
   const [friends, setFriends] = useState<FriendSummary[]>([])
   const [requests, setRequests] = useState<Requests>({ incoming: [], outgoing: [] })
   const [records, setRecords] = useState<HealthRecord[]>([])
@@ -59,17 +60,18 @@ function WorkspacePage({ token, onSignOut }: Props) {
     let active = true
     Promise.all([
       apiRequest<Account>('/auth/me/', token),
-      apiRequest<{ connected: boolean }>('/providers/google-health/status/', token),
+      apiRequest<{ connected: boolean; mock_data?: boolean }>('/providers/google-health/status/', token),
       apiRequest<{ friends: FriendSummary[] }>('/friends/', token),
       apiRequest<Requests>('/friends/requests/', token),
     ]).then(([me, status, friendList, friendRequests]) => {
       if (!active) return
       setAccount(me)
       setConnected(status.connected)
+      setMockData(status.mock_data === true)
       setFriends(friendList.friends)
       setRequests(friendRequests)
-      if (status.connected) {
-        const shouldImport = importOnLoad.current
+      if (status.connected || status.mock_data) {
+        const shouldImport = status.connected && importOnLoad.current
         importOnLoad.current = false
         void loadHealth(shouldImport)
       }
@@ -136,8 +138,10 @@ function WorkspacePage({ token, onSignOut }: Props) {
       <h1>Overview</h1>
       {message && <StatusMessage kind="success">{message}</StatusMessage>}
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      <GoogleHealthCard connected={connected} busy={busy} onConnect={connectGoogleHealth} onSync={() => loadHealth(true)}/>
-      {connected && <HealthRecords records={records}/>}
+      {mockData
+        ? <p className="privacy-note">Sample data for frontend development.</p>
+        : <GoogleHealthCard connected={connected} busy={busy} onConnect={connectGoogleHealth} onSync={() => loadHealth(true)}/>}
+      {(connected || mockData) && <HealthRecords records={records}/>}
       <FriendsPanel friends={friends} incoming={requests.incoming} outgoing={requests.outgoing} busy={busy} onAdd={sendFriendRequest} onRespond={respondToRequest}/>
       <p className="privacy-note">Your health records are private and aren’t shared with friends.</p>
     </div>
