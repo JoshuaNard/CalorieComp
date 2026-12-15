@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from io import StringIO
 
 from django.contrib.auth import get_user_model
@@ -16,7 +16,7 @@ class SeedMockDataTests(TestCase):
         for _ in range(2):
             call_command("seed_mock_data", stdout=StringIO())
 
-        self.assertEqual(HealthRecord.objects.count(), 84)
+        self.assertEqual(HealthRecord.objects.count(), 1350)
         self.assertEqual(Friendship.objects.count(), 2)
         self.assertFalse(GoogleHealthConnection.objects.exists())
 
@@ -30,12 +30,31 @@ class SeedMockDataTests(TestCase):
         status = self.client.get(reverse("google-health-status"), **headers)
         self.assertEqual(status.json(), {"connected": False, "mock_data": True})
 
-        today = timezone.now().date()
+        today = timezone.localdate()
         response = self.client.get(reverse("health-data"), {
-            "start": (today - timedelta(days=6)).isoformat(),
+            "start": (today - timedelta(days=29)).isoformat(),
             "end": today.isoformat(),
         }, **headers)
         records = response.json()["results"]
-        self.assertEqual(len(records), 28)
+        self.assertEqual(len(records), 150)
         self.assertEqual({record["source"] for record in records}, {"mock"})
-        self.assertEqual({record["type"] for record in records}, {"steps", "distance", "active-energy-burned", "sleep"})
+        self.assertEqual({record["type"] for record in records}, {"steps", "distance", "active-energy-burned", "sleep", "total-calories"})
+        for offset in range(30):
+            day = (today - timedelta(days=offset)).isoformat()
+            daily = {record["type"]: record["value"] for record in records if record["date"] == day}
+            total = daily["total-calories"]
+            self.assertGreater(total["kcalSum"], daily["active-energy-burned"]["kcalSum"] + total["basalKcal"])
+            sleep = daily["sleep"]["sessions"][0]
+            self.assertEqual({stage["type"] for stage in sleep["stages"]}, {"AWAKE", "LIGHT", "DEEP", "REM"})
+            minutes = {"AWAKE": 0, "ASLEEP": 0}
+            previous_end = sleep["interval"]["startTime"]
+            for stage in sleep["stages"]:
+                self.assertEqual(stage["startTime"], previous_end)
+                elapsed = datetime.fromisoformat(stage["endTime"]) - datetime.fromisoformat(stage["startTime"])
+                minutes["AWAKE" if stage["type"] == "AWAKE" else "ASLEEP"] += elapsed.total_seconds() / 60
+                self.assertGreater(stage["averageHeartRate"], 0)
+                self.assertGreater(stage["heartRateSampleCount"], 0)
+                previous_end = stage["endTime"]
+            self.assertEqual(previous_end, sleep["interval"]["endTime"])
+            self.assertEqual(minutes["ASLEEP"], int(sleep["summary"]["minutesAsleep"]))
+            self.assertEqual(minutes["AWAKE"], int(sleep["summary"]["minutesAwake"]))

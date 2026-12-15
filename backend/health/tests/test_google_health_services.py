@@ -121,6 +121,40 @@ class GoogleHealthServiceTests(TestCase):
         self.assertEqual(HealthRecord.objects.get(user=user, data_type="steps").value["countSum"], "321")
         self.assertEqual(HealthRecord.objects.get(user=user, data_type="sleep").recorded_on, date(2026, 1, 4))
 
+    @patch("health.services.requests.get")
+    def test_sleep_stage_heart_rate_uses_only_samples_inside_each_period(self, get):
+        from ..services import _sleep_stage_heart_rate
+
+        def sample(time, bpm):
+            return {"heartRate": {"sampleTime": {"physicalTime": time}, "beatsPerMinute": str(bpm)}}
+
+        start = "2026-01-04T01:00:00Z"
+        boundary = "2026-01-04T01:20:00Z"
+        end = "2026-01-04T01:40:00Z"
+        session = {
+            "interval": {"startTime": start, "endTime": end},
+            "stages": [
+                {"type": "LIGHT", "startTime": start, "endTime": boundary},
+                {"type": "DEEP", "startTime": boundary, "endTime": end},
+            ],
+        }
+        first = Mock(status_code=200)
+        first.json.return_value = {
+            "dataPoints": [sample(start, 58), sample("2026-01-04T01:15:00Z", 62), sample(boundary, 51)],
+            "nextPageToken": "next",
+        }
+        second = Mock(status_code=200)
+        second.json.return_value = {"dataPoints": [sample(end, 80)]}
+        get.side_effect = [first, second]
+
+        _sleep_stage_heart_rate("access-token", session)
+
+        self.assertEqual(session["stages"][0]["averageHeartRate"], 60)
+        self.assertEqual(session["stages"][0]["heartRateSampleCount"], 2)
+        self.assertNotIn("averageHeartRate", session["stages"][1])
+        self.assertEqual(get.call_args.kwargs["params"]["pageToken"], "next")
+        self.assertIn("heart_rate.sample_time.physical_time", get.call_args.kwargs["params"]["filter"])
+
     @patch("google.oauth2.credentials.Credentials")
     @patch("google.auth.transport.requests.Request")
     def test_expired_access_token_is_refreshed_and_saved_encrypted(self, request_factory, credentials_factory):
