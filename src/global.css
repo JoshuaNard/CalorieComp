@@ -1,66 +1,24 @@
-@import 'tailwindcss';
-@import 'tw-animate-css';
-
-@custom-variant dark (&:is(.dark *));
-
 :root {
-  color-scheme: dark;
-  --radius: 0.65rem;
-  --background: #20251f;
-  --foreground: #ede8d9;
-  --card: #292e27;
-  --card-foreground: #ede8d9;
-  --popover: #30352d;
-  --popover-foreground: #ede8d9;
-  --primary: #ff75b3;
-  --primary-foreground: #292322;
-  --secondary: #49313d;
-  --secondary-foreground: #f8ddea;
-  --muted: #393038;
-  --muted-foreground: #c5b4bd;
-  --accent: #fcf2be;
-  --accent-foreground: #292322;
-  --destructive: #ed9283;
-  --destructive-foreground: #381b1b;
-  --success: #b6d58a;
-  --border: #51404a;
-  --input: #594650;
-  --ring: #ff75b3;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-success: var(--success);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: 'Trebuchet MS', sans-serif;
-  --font-display: 'Georgia', serif;
+  color-scheme: light;
+  --font-display: 'Roboto', Arial, sans-serif;
+  --background: #edf3f8;
+  --foreground: #17212b;
+  --card: #fff;
+  --card-foreground: #17212b;
+  --primary: #0b57d0;
+  --primary-foreground: #fff;
+  --secondary: #c4e7fa;
+  --secondary-foreground: #0b3852;
+  --muted: #e8eff6;
+  --muted-foreground: #455563;
+  --accent: #d2f3ef;
+  --sleep: #eee3fd;
+  --health: #d7f2d9;
+  --border: #dce5ed;
 }
 
 * { box-sizing: border-box; }
 html { min-width: 320px; min-height: 100%; background: var(--background); }
-body { min-width: 320px; min-height: 100vh; margin: 0; background: var(--background); color: var(--foreground); font-family: 'Trebuchet MS', sans-serif; -webkit-font-smoothing: antialiased; }
+body { min-width: 320px; min-height: 100vh; margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-display); -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; }
-button { cursor: pointer; }
-button:disabled { cursor: not-allowed; opacity: .55; }
-::selection { background: #ff75b366; }
+::selection { background: var(--secondary); }

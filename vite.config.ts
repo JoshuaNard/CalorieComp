@@ -1,13 +1,11 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   plugins: [
     react(),
-    tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
@@ -15,8 +13,8 @@ export default defineConfig({
         name: 'CalorieComp',
         short_name: 'CalorieComp',
         description: 'A little friendly competition for a healthier you.',
-        theme_color: '#f8f9f6',
-        background_color: '#f8f9f6',
+        theme_color: '#edf3f8',
+        background_color: '#edf3f8',
         display: 'standalone',
         start_url: '/',
         icons: [{ src: '/pwa-192.svg', sizes: '192x192', type: 'image/svg+xml' }],

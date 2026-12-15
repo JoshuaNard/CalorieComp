@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { apiRequest } from './client'
+import { apiRequest } from '@/shared/api/client'
 
 describe('apiRequest', () => {
   it('sends the API token and returns JSON', async () => {

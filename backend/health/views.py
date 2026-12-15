@@ -1,31 +1,38 @@
 from datetime import date, timedelta
 from functools import wraps
 import hashlib
+import logging
 import secrets
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.http import JsonResponse
 from django.shortcuts import redirect
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.http import require_GET
+from requests import HTTPError, RequestException
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from .models import Friendship, GoogleHealthConnection, HealthRecord, OAuthState
+from .models import Friendship, GoogleAccount, GoogleHealthConnection, HealthRecord, OAuthState
 from .services import (
+    GoogleScopeDenied,
     build_authorization_url,
     exchange_authorization_code,
+    google_sign_in_identity,
     identity_for_access_token,
     save_connection,
     serialize_record,
     sync_daily_health,
 )
 
+
+logger = logging.getLogger(__name__)
 
 def friendship_pair_query(first_user, second_user):
     return Q(requester=first_user, recipient=second_user) | Q(
@@ -109,6 +116,123 @@ def current_user(request):
     return Response({"username": request.user.username, "email": request.user.email})
 
 
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def google_sign_in_start(request):
+    if not settings.GOOGLE_HEALTH_CLIENT_ID or not settings.GOOGLE_HEALTH_CLIENT_SECRET:
+        return Response({"error": "Google OAuth credentials are not configured"}, status=503)
+
+    state = secrets.token_urlsafe(32)
+    verifier = secrets.token_urlsafe(32)
+    request.session["google_sign_in"] = {
+        "state": state,
+        "verifier": verifier,
+        "expires": timezone.now().timestamp() + 600,
+    }
+    request.session.pop("google_sign_in_result", None)
+    return Response({
+        "authorization_url": build_authorization_url(state, sign_in=True),
+        "verifier": verifier,
+    })
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def google_sign_in_finish(request):
+    result = request.session.get("google_sign_in_result")
+    verifier = request.data.get("verifier")
+    if (not result or result["expires"] <= timezone.now().timestamp()
+            or not isinstance(verifier, str)
+            or not secrets.compare_digest(result["verifier"].encode(), verifier.encode())):
+        return Response({"error": "Google sign-in expired. Please try again."}, status=400)
+
+    request.session.pop("google_sign_in_result")
+    user = get_user_model().objects.filter(pk=result["user_id"], is_active=True).first()
+    if user is None:
+        return Response({"error": "This account is unavailable."}, status=403)
+    token, _ = Token.objects.get_or_create(user=user)
+    return Response({"token": token.key})
+
+
+def _complete_google_sign_in(request, flow, code, state):
+    app_url = settings.WEB_APP_URL.rstrip("/")
+
+    def failed(reason, exc=None):
+        if exc is not None:
+            logger.warning("Google sign-in failed at %s (%s)", reason, type(exc).__name__)
+        return redirect(f"{app_url}?google_sign_in={reason}")
+
+    if flow["expires"] <= timezone.now().timestamp():
+        return failed("expired")
+    if not code:
+        return failed("denied")
+
+    try:
+        credentials = exchange_authorization_code(code, state, sign_in=True)
+    except GoogleScopeDenied as exc:
+        return failed("scope_denied", exc)
+    except RequestException as exc:
+        return failed("oauth_unreachable", exc)
+    except Exception as exc:
+        return failed("oauth_exchange", exc)
+
+    try:
+        claims = google_sign_in_identity(credentials)
+    except Exception as exc:
+        return failed("google_identity", exc)
+
+    try:
+        identity = identity_for_access_token(credentials.token)
+    except HTTPError as exc:
+        response = exc.response
+        response_status = response.status_code if response is not None else None
+        reasons = set()
+        if response is not None:
+            try:
+                details = response.json().get("error", {}).get("details", [])
+                reasons = {item.get("reason") for item in details if isinstance(item, dict)}
+            except (AttributeError, TypeError, ValueError):
+                pass
+        if "ACCOUNT_NOT_LINKED" in reasons:
+            reason = "health_profile"
+        elif "SERVICE_DISABLED" in reasons:
+            reason = "health_api_disabled"
+        else:
+            reason = {401: "health_access", 403: "health_access"}.get(
+                response_status, "health_unavailable",
+            )
+        logger.warning("Google Health profile request returned HTTP %s (%s)", response_status, reason)
+        return failed(reason)
+    except Exception as exc:
+        return failed("health_unavailable", exc)
+    if not identity.get("healthUserId"):
+        return failed("health_unavailable")
+
+    try:
+        with transaction.atomic():
+            account = GoogleAccount.objects.select_related("user").filter(subject=claims["sub"]).first()
+            if account is None:
+                user = get_user_model().objects.create_user(
+                    username=f"google-{secrets.token_hex(6)}", email=claims.get("email", ""),
+                )
+                account = GoogleAccount.objects.create(subject=claims["sub"], user=user)
+            if not account.user.is_active:
+                return failed("account_disabled")
+            save_connection(account.user, credentials, identity)
+    except Exception as exc:
+        return failed("account_save", exc)
+
+    request.session.cycle_key()
+    request.session["google_sign_in_result"] = {
+        "user_id": account.user_id,
+        "verifier": flow["verifier"],
+        "expires": timezone.now().timestamp() + 120,
+    }
+    return redirect(f"{app_url}?google_sign_in=complete")
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def google_health_connect(request):
@@ -128,11 +252,16 @@ def google_health_connect(request):
 @permission_classes([AllowAny])
 @_api_errors
 def google_health_callback(request):
+    state = request.query_params.get("state")
+    code = request.query_params.get("code")
+    flow = request.session.get("google_sign_in")
+    if flow and state == flow["state"]:
+        request.session.pop("google_sign_in")
+        return _complete_google_sign_in(request, flow, code, state)
+
     provider_error = request.query_params.get("error")
     if provider_error:
         return Response({"error": "Google authorization was not completed"}, status=400)
-    code = request.query_params.get("code")
-    state = request.query_params.get("state")
     if not code or not state:
         return Response({"error": "code and state are required"}, status=400)
     state_hash = hashlib.sha256(state.encode()).hexdigest()

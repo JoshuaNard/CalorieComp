@@ -51,9 +51,24 @@ class GoogleHealthServiceTests(TestCase):
             refresh_token_encrypted=encrypt_token("old-refresh"),
         )
         credentials = SimpleNamespace(token="new-access", refresh_token=None, expiry=None, scopes=[])
-        connection = save_connection(user, credentials, {"healthUserId": "new-id"})
+        connection = save_connection(user, credentials, {"healthUserId": "old-id"})
         self.assertEqual(decrypt_token(connection.refresh_token_encrypted), "old-refresh")
-        self.assertEqual(connection.health_user_id, "new-id")
+        self.assertEqual(connection.health_user_id, "old-id")
+        with self.assertRaisesMessage(ValueError, "Reconnect with the Google account"):
+            save_connection(user, credentials, {"healthUserId": "new-id"})
+
+    def test_reads_google_credentials_with_expiry_loaded_from_database(self):
+        from ..services import authorized_credentials
+
+        user = User.objects.create_user(username="expiry-user")
+        connection = GoogleHealthConnection.objects.create(
+            user=user,
+            health_user_id="health-id",
+            access_token_encrypted=encrypt_token("still-valid"),
+            token_expiry=timezone.now() + timedelta(hours=1),
+        )
+        connection.refresh_from_db()
+        self.assertEqual(authorized_credentials(connection).token, "still-valid")
 
     def test_rollup_date_and_sleep_date_parsing(self):
         self.assertEqual(_date_from_rollup({"civilStartTime": {"date": {"year": 2026, "month": 2, "day": 3}}}), date(2026, 2, 3))
