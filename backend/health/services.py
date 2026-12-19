@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import base64
 import hashlib
-from datetime import UTC, date, timedelta
+from bisect import bisect_left
+from datetime import UTC, date, datetime, timedelta
 from urllib.parse import urlencode
 
 import requests
@@ -263,6 +264,72 @@ def sleep_sessions(access_token: str, start_day: date, end_day: date) -> list[di
             return response_points
 
 
+def _timestamp(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else None
+
+
+def _sleep_stage_heart_rate(access_token: str, session: dict) -> None:
+    stages = session.get("stages")
+    if not stages or session.get("metadata", {}).get("processed") is False:
+        return
+    interval = session.get("interval", {})
+    start = _timestamp(interval.get("startTime"))
+    end = _timestamp(interval.get("endTime"))
+    if start is None or end is None or not timedelta(0) < end - start <= timedelta(days=1):
+        return
+
+    params = {
+        "filter": (
+            f'heart_rate.sample_time.physical_time >= "{start.isoformat()}" AND '
+            f'heart_rate.sample_time.physical_time < "{end.isoformat()}"'
+        ),
+        "dataSourceFamily": "users/me/dataSourceFamilies/google-wearables",
+    }
+    headers = {"Authorization": f"Bearer {access_token}", "Accept": "application/json"}
+    url = f"{GOOGLE_API_BASE}/users/me/dataTypes/heart-rate/dataPoints"
+    readings = {}
+    while True:
+        response = requests.get(url, headers=headers, params=params, timeout=30)
+        if response.status_code in (403, 404):
+            return
+        response.raise_for_status()
+        body = response.json()
+        for point in body.get("dataPoints", []):
+            heart_rate = point.get("heartRate", {})
+            timestamp = _timestamp(heart_rate.get("sampleTime", {}).get("physicalTime"))
+            value = str(heart_rate.get("beatsPerMinute", ""))
+            if timestamp is not None and start <= timestamp < end and value.isascii() and value.isdecimal():
+                bpm = int(value)
+                if 0 < bpm <= 300:
+                    readings.setdefault(timestamp, set()).add(bpm)
+        page_token = body.get("nextPageToken")
+        if not page_token:
+            break
+        params = {**params, "pageToken": page_token}
+
+    # Discard conflicting samples from the same instant rather than counting both.
+    times = sorted(timestamp for timestamp, readings_at_time in readings.items() if len(readings_at_time) == 1)
+    for stage in stages:
+        stage_start = _timestamp(stage.get("startTime"))
+        stage_end = _timestamp(stage.get("endTime"))
+        if stage_start is None or stage_end is None or not start <= stage_start < stage_end <= end:
+            continue
+        sample_times = times[bisect_left(times, stage_start):bisect_left(times, stage_end)]
+        if len(sample_times) < 2:
+            continue
+        # Require readings spanning at least half the period before calling it an average.
+        if sample_times[-1] - sample_times[0] < (stage_end - stage_start) / 2:
+            continue
+        stage["averageHeartRate"] = round(sum(next(iter(readings[time])) for time in sample_times) / len(sample_times), 1)
+        stage["heartRateSampleCount"] = len(sample_times)
+
+
 def _date_from_rollup(point: dict) -> date | None:
     date_part = point.get("civilStartTime", {}).get("date", {})
     if not date_part:
@@ -292,7 +359,9 @@ def sync_daily_health(user, start_day: date, end_day: date) -> int:
         raise ValueError("No Google Health account is connected") from exc
 
     credentials = authorized_credentials(connection)
-    data_types = settings.GOOGLE_HEALTH_DATA_TYPES
+    data_types = list(settings.GOOGLE_HEALTH_DATA_TYPES)
+    if "active-energy-burned" in data_types and "total-calories" not in data_types:
+        data_types.append("total-calories")
     stored = 0
     for data_type in data_types:
         if data_type == "sleep":
@@ -303,6 +372,15 @@ def sync_daily_health(user, start_day: date, end_day: date) -> int:
                 if day is not None and session is not None:
                     sessions_by_day.setdefault(day, []).append(session)
             for day, sessions in sessions_by_day.items():
+                main_session = next((session for session in sessions if session.get("metadata", {}).get("mainSleep")), None)
+                if main_session is None:
+                    main_session = max(
+                        (session for session in sessions if not session.get("metadata", {}).get("nap")),
+                        key=lambda session: float(session.get("summary", {}).get("minutesAsleep") or 0),
+                        default=None,
+                    )
+                if main_session is not None:
+                    _sleep_stage_heart_rate(credentials.token, main_session)
                 HealthRecord.objects.update_or_create(
                     user=user,
                     data_type="sleep",
@@ -311,19 +389,23 @@ def sync_daily_health(user, start_day: date, end_day: date) -> int:
                 )
                 stored += 1
             continue
-        for point in daily_rollup(credentials.token, data_type, start_day, end_day):
-            day = _date_from_rollup(point)
-            value_key = _camel_case(data_type)
-            value = point.get(value_key)
-            if day is None or value is None:
-                continue
-            HealthRecord.objects.update_or_create(
-                user=user,
-                data_type=data_type,
-                recorded_on=day,
-                defaults={"value": value, "source": "google_health"},
-            )
-            stored += 1
+        batch_size = 14 if data_type in {"total-calories", "heart-rate", "active-minutes", "calories-in-heart-rate-zone"} else 90
+        for offset in range(0, (end_day - start_day).days + 1, batch_size):
+            batch_start = start_day + timedelta(days=offset)
+            batch_end = min(end_day, batch_start + timedelta(days=batch_size - 1))
+            for point in daily_rollup(credentials.token, data_type, batch_start, batch_end):
+                day = _date_from_rollup(point)
+                value_key = _camel_case(data_type)
+                value = point.get(value_key)
+                if day is None or value is None:
+                    continue
+                HealthRecord.objects.update_or_create(
+                    user=user,
+                    data_type=data_type,
+                    recorded_on=day,
+                    defaults={"value": value, "source": "google_health"},
+                )
+                stored += 1
     return stored
 
 

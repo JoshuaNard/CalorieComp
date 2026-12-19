@@ -1,0 +1,51 @@
+/* Shared light surfaces and chart colors for daily health and trends. */
+.workspace-health {
+  --health-surface: #fff;
+  --health-panel: #faf8fd;
+  --health-selected: #f2eafc;
+  --health-border: #e5dff0;
+  --health-ink: #282542;
+  --health-muted: #525671;
+  --health-accent: #7255a9;
+  --health-focus: #493b78;
+  --health-summary: #f4f0fc;
+  --health-shadow: 0 10px 26px #42326d0d;
+  --health-radius: 15px;
+  --health-tile-radius: 11px;
+
+  --health-blue: #4c99cc;
+  --health-blue-tint: #e7f3fc;
+  --health-blue-ink: #235c8a;
+  --health-teal: #359f9a;
+  --health-teal-tint: #e5f6f3;
+  --health-teal-ink: #236b69;
+  --health-coral: #cc744e;
+  --health-coral-tint: #fceee7;
+  --health-coral-ink: #873e27;
+  --health-violet: #9a73cf;
+  --health-violet-tint: #efe8fa;
+  --health-violet-ink: #604da2;
+  --health-indigo: #696dc4;
+  --health-rose: #b96b91;
+}
+
+.workspace-health :is(.daily-card, .health-chart).ant-card {
+  color: var(--health-ink);
+  background: var(--health-surface);
+  border-color: var(--health-border);
+  box-shadow: var(--health-shadow);
+}
+
+.workspace-health :is(.daily-card, .health-chart) h3 { color: var(--health-ink); }
+
+.workspace-content :is(.workspace-overview-heading, .health-dashboard-heading) .ant-segmented {
+  padding: 4px;
+  border-radius: 999px;
+  background: #eee8f8;
+  color: #525671;
+}
+
+.workspace-content :is(.workspace-overview-heading, .health-dashboard-heading) .ant-segmented-item,
+.workspace-content :is(.workspace-overview-heading, .health-dashboard-heading) .ant-segmented-thumb {
+  border-radius: 999px;
+}

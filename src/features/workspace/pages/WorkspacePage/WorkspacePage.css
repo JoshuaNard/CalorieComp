@@ -1,7 +1,7 @@
 .workspace-page { min-height: 100vh; }
 
 .workspace-content {
-  width: min(100% - 32px, 680px);
+  width: min(100% - 32px, 1100px);
   margin: 0 auto;
   padding: 32px 0 48px;
 }
@@ -10,6 +10,22 @@
   margin: 0 0 20px;
   font-size: 30px;
   line-height: 1.2;
+}
+
+.workspace-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, 0.49fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.workspace-health,
+.workspace-sidebar { min-width: 0; }
+
+.workspace-sample-data {
+  margin: -10px 0 18px;
+  color: var(--muted-foreground);
+  font-size: 13px;
 }
 
 .privacy-note {
@@ -24,3 +40,18 @@
   place-items: center;
   color: var(--muted-foreground);
 }
+
+@media (max-width: 860px) {
+  .workspace-content { max-width: 680px; }
+  .workspace-dashboard { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+}
+
+.workspace-overview-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.workspace-overview-heading h1 { margin: 0; }

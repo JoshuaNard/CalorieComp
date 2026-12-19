@@ -1,18 +1,301 @@
-.record-list { margin-top: 12px; }
-
-.record-row {
-  display: grid;
-  grid-template-columns: 100px 1fr minmax(110px, auto);
-  gap: 10px;
-  padding: 8px 0;
-  border-top: 1px solid var(--border);
+.health-dashboard {
+  min-width: 0;
 }
 
-.record-row span { color: var(--muted-foreground); }
-.record-row strong { text-transform: capitalize; }
-.record-row code { overflow-wrap: anywhere; }
+.health-dashboard-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 14px;
+}
 
-@media (max-width: 480px) {
-  .record-row { grid-template-columns: 90px 1fr; }
-  .record-row code { grid-column: 2; }
+.health-dashboard-heading h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.health-dashboard-heading > span,
+.health-chart-heading span,
+.health-day-summary span {
+  color: var(--health-muted);
+  font-size: 13px;
+}
+
+.health-color-blue { --metric-fill: var(--health-blue-tint); --metric-bar: var(--health-blue); --metric-ink: var(--health-blue-ink); }
+.health-color-teal { --metric-fill: var(--health-teal-tint); --metric-bar: var(--health-teal); --metric-ink: var(--health-teal-ink); }
+.health-color-coral { --metric-fill: var(--health-coral-tint); --metric-bar: var(--health-coral); --metric-ink: var(--health-coral-ink); }
+.health-color-violet { --metric-fill: var(--health-violet-tint); --metric-bar: var(--health-violet); --metric-ink: var(--health-violet-ink); }
+
+.health-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.health-metrics .health-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4px;
+  height: 100%;
+  padding: 13px 12px;
+  border: 1px solid var(--health-border);
+  border-radius: var(--health-radius);
+  background: color-mix(in srgb, var(--metric-fill) 60%, white);
+  text-align: left;
+  color: var(--health-ink);
+  white-space: normal;
+}
+
+.health-metrics .health-metric:hover {
+  background: var(--metric-fill);
+  border-color: var(--metric-bar);
+  color: var(--health-ink);
+}
+
+.health-metrics .health-metric[aria-pressed='true'] {
+  border-color: var(--metric-ink);
+  box-shadow: inset 0 0 0 1px var(--metric-ink);
+}
+
+.health-metric-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--metric-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.health-metric-label svg { flex: none; }
+.health-metric strong { font-size: clamp(16px, 2vw, 22px); line-height: 1.25; font-weight: 650; }
+.health-metric-average { color: var(--health-muted); font-size: 11px; }
+
+.health-chart-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.health-chart-heading h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.health-chart-reading {
+  display: grid;
+  text-align: right;
+  min-width: 0;
+}
+
+.health-chart-reading strong { color: var(--metric-ink); font-size: 17px; }
+
+.health-chart-grid {
+  --plot-height: 164px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  column-gap: 6px;
+  padding: 10px 8px 2px;
+  background: var(--health-panel);
+  border: 1px solid var(--health-border);
+  border-radius: var(--health-radius);
+}
+
+.health-chart-axis,
+.health-chart-gridlines {
+  position: relative;
+  height: var(--plot-height);
+}
+
+.health-chart-axis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  font-size: 11px;
+  color: var(--health-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.health-chart-plot { position: relative; }
+.health-chart-gridlines { position: absolute; inset: 0 0 auto; pointer-events: none; }
+.health-chart-gridlines div { position: absolute; width: 100%; border-top: 1px solid var(--health-border); }
+
+.health-chart-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.health-chart-day {
+  display: grid;
+  grid-template-rows: var(--plot-height) 28px;
+  align-items: stretch;
+  justify-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--health-muted);
+  cursor: pointer;
+}
+
+.health-chart-day:hover { background: color-mix(in srgb, var(--metric-fill) 45%, transparent); }
+
+.health-chart-day:focus-visible,
+.health-metrics .health-metric:focus-visible {
+  outline: 2px solid var(--metric-ink);
+  outline-offset: 2px;
+}
+
+.health-chart-track {
+  position: relative;
+  width: min(56%, 42px);
+}
+
+.health-chart-bar {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: 0;
+  width: 100%;
+  height: max(3px, var(--bar-height));
+  border-radius: 8px 8px 2px 2px;
+  background: var(--metric-fill);
+  transition: height 180ms ease-out, background-color 150ms ease-out;
+}
+
+.health-chart-day[aria-pressed='true'] .health-chart-bar,
+.health-chart-day:hover .health-chart-bar { background: var(--metric-bar); }
+
+.health-chart-day .health-chart-bar.health-chart-missing {
+  height: 0;
+  border-top: 2px dashed #a49ab1;
+}
+
+.health-chart-day-label {
+  align-self: center;
+  font-size: 11px;
+}
+
+.health-chart-day[aria-pressed='true'] .health-chart-day-label { color: var(--metric-ink); font-weight: 700; }
+
+.health-day-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 14px;
+  border-top: 1px solid var(--health-border);
+  margin-top: 12px;
+  padding-top: 14px;
+}
+
+.health-day-summary > div { display: grid; gap: 2px; }
+.health-day-summary strong { font-size: 14px; }
+
+@media (max-width: 600px) {
+  .health-metrics, .health-day-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .health-chart .ant-card-body { padding: 16px; }
+  .health-chart-grid { --plot-height: 140px; grid-template-columns: 27px minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .health-chart-bar { transition: none; }
+}
+
+.health-dashboard-heading { align-items: center; margin-bottom: 10px; }
+
+.health-period-navigation {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  margin-bottom: 16px;
+  padding: 3px 4px;
+  background: var(--health-panel);
+  border: 1px solid var(--health-border);
+  border-radius: 999px;
+  color: var(--health-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.health-period-navigation .ant-btn {
+  width: 32px;
+  height: 32px;
+  color: var(--health-accent);
+}
+
+.health-metrics .health-metric {
+  overflow: hidden;
+  gap: 5px;
+  padding: 14px 12px 10px;
+}
+
+.health-metric strong {
+  color: var(--metric-ink);
+  font-size: clamp(16px, 1.85vw, 24px);
+  font-variant-numeric: tabular-nums;
+}
+
+.health-mini-chart {
+  display: flex;
+  align-items: end;
+  gap: 2px;
+  width: 100%;
+  height: 24px;
+  margin-top: auto;
+}
+
+.health-mini-chart i {
+  flex: 1;
+  height: max(2px, var(--mini-height));
+  background: var(--metric-bar);
+  border-radius: 3px 3px 0 0;
+  opacity: .55;
+}
+
+.health-mini-chart i[data-missing='true'] {
+  opacity: .2;
+}
+
+.health-chart-heading h3 { font-size: 20px; }
+.health-chart-reading strong { font-size: clamp(17px, 2.3vw, 25px); line-height: 1.25; }
+.health-chart-selection { display: flex; align-items: start; gap: 9px; }
+.health-chart-day-navigation { display: flex; }
+.health-chart-day-navigation .ant-btn { color: var(--metric-ink); }
+
+.health-chart-scroller {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--health-border) transparent;
+}
+
+.health-chart-plot-month { min-width: 540px; }
+.health-chart-plot-month .health-chart-days { grid-template-columns: repeat(30, minmax(0, 1fr)); }
+.health-chart-plot-month .health-chart-track { width: 68%; }
+.health-chart-plot-month .health-chart-bar { border-radius: 5px 5px 2px 2px; }
+
+.health-chart-bar {
+  background: color-mix(in srgb, var(--metric-bar) 64%, var(--metric-fill));
+}
+
+.health-chart-day .health-chart-bar.health-chart-missing {
+  background: transparent;
+}
+
+.health-day-summary > div {
+  padding: 7px 9px;
+  background: var(--health-panel);
+  border: 1px solid var(--health-border);
+  border-radius: var(--health-tile-radius);
+}
+
+@media (max-width: 600px) {
+  .health-chart-selection { flex-direction: column; align-items: end; gap: 2px; }
+  .health-chart-heading h3 { font-size: 17px; }
+  .health-chart-plot-month { min-width: 720px; }
 }
