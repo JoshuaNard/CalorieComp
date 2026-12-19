@@ -134,3 +134,9 @@ class WorkoutPushSubscription(models.Model):
     endpoint = models.CharField(max_length=2048, unique=True)
     p256dh = models.CharField(max_length=128)
     auth = models.CharField(max_length=64)
+
+
+class DashboardPreferences(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    widgets = models.JSONField(default=list)
+    sections = models.JSONField(default=list)

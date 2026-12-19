@@ -18,6 +18,7 @@ describe('WorkspacePage', () => {
   it('loads the current account, provider state, and accepted friends', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input)
+      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['competition', 'health'], catalog: [] })
       if (path.endsWith('/check-ins/')) return response({ pending: [] })
       if (path.endsWith('/competition/')) return response(competition)
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
@@ -54,6 +55,7 @@ describe('WorkspacePage', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input)
       if (path.endsWith('/friends/activity/')) return response({ share_activity: false, friends: [{ username: 'maya', sharing: false }], workouts: [] })
+      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['competition', 'health'], catalog: [] })
       if (path.endsWith('/check-ins/')) return response({ pending: [] })
       if (path.endsWith('/competition/')) return response(competition)
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
@@ -76,6 +78,7 @@ describe('WorkspacePage', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input)
       calls.push(path)
+      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['competition', 'health'], catalog: [] })
       if (path.endsWith('/check-ins/')) return response({ pending: [] })
       if (path.endsWith('/competition/')) return response(competition)
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
@@ -123,6 +126,7 @@ describe('WorkspacePage', () => {
         ? { username: 'jordan', email: 'j@example.com', needs_username: false }
         : { username: 'google-123456abcdef', email: 'j@example.com', needs_username: true })
       if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
+      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['competition', 'health'], catalog: [] })
       if (path.endsWith('/check-ins/')) return response({ pending: [] })
       if (path.endsWith('/competition/')) return response(competition)
       if (path.includes('/health-data/?')) return response({ results: [] })

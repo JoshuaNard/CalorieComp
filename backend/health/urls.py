@@ -3,6 +3,7 @@ from .competition import competition
 from .checkins import checkins, checkin_detail, checkin_photo, workout_notifications
 from .profile import current_user
 from .social import friend_activity, friend_overview
+from .dashboard import dashboard_preferences, sync_metric
 
 from .views import (
     api_login,
@@ -34,6 +35,8 @@ urlpatterns += [
     path("providers/google-health/status/", google_health_status, name="google-health-status"),
     path("providers/google-health/sync/", google_health_sync, name="google-health-sync"),
     path("health-data/", health_data, name="health-data"),
+    path("health-dashboard/", dashboard_preferences),
+    path("health-dashboard/sync/", sync_metric),
     path("friends/", friends, name="friends"),
     path("friends/activity/", friend_activity, name="friend-activity"),
     path("friends/activity/<str:username>/", friend_overview, name="friend-overview"),

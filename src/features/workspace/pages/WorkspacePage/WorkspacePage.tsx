@@ -1,4 +1,5 @@
 import { Button, Card, Modal, Segmented, Tabs } from 'antd'
+import MetricDashboard from '@/features/workspace/components/MetricDashboard/MetricDashboard'
 import CompetitionPanel from '@/features/workspace/components/CompetitionPanel/CompetitionPanel'
 import DailyHealth, { localHealthDate } from '@/features/workspace/components/DailyHealth/DailyHealth'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -36,6 +37,12 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const [mockData, setMockData] = useState(false)
   const [friends, setFriends] = useState<FriendSummary[]>([])
   const [requests, setRequests] = useState<Requests>({ incoming: [], outgoing: [] })
+  const [dashboardSections, setDashboardSections] = useState(['competition', 'health'])
+  const mergeRecords = useCallback((incoming: HealthRecord[]) => setRecords(current => {
+    const merged = new Map(current.map(record => [record.type + record.date, record]))
+    incoming.forEach(record => merged.set(record.type + record.date, record))
+    return Array.from(merged.values())
+  }), [])
   const [records, setRecords] = useState<HealthRecord[]>([])
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -218,10 +225,11 @@ function WorkspacePage({ token, onSignOut }: Props) {
       </div>
       {message && <StatusMessage kind="success">{message}</StatusMessage>}
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      <CompetitionPanel token={token} friends={friends} mockData={mockData} syncing={busy}
+      {(section === 'competition' || dashboardSections.includes('competition')) && <CompetitionPanel token={token} friends={friends} mockData={mockData} syncing={busy}
         refreshVersion={competitionRefresh}
-        onSync={connected ? () => loadHealth(healthPeriodRange(today, { days: 7, page: 0 })) : undefined}/>
-      {section === 'overview' && <section className="workspace-health-section" aria-labelledby="workspace-health-title">
+        onSync={connected ? () => loadHealth(healthPeriodRange(today, { days: 7, page: 0 })) : undefined}/>}
+      {section === 'overview' && <MetricDashboard token={token} records={records} date={date} today={today} onRecords={mergeRecords} onSections={setDashboardSections} onDateChange={setDate}/>}
+      {section === 'overview' && dashboardSections.includes('health') && <section className="workspace-health-section" aria-labelledby="workspace-health-title">
         <div className="workspace-overview-heading">
           <h2 id="workspace-health-title">Health overview</h2>
           {(connected || mockData) && <Segmented<'Day' | 'Trends'> aria-label="Health view" options={['Day', 'Trends']} value={view} onChange={setView} />}
