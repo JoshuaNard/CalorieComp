@@ -6,7 +6,8 @@ import type { HealthRecord } from '@/features/workspace/types'
 import './MetricDashboard.css'
 
 type Metric = { id: string; category: string; available: boolean }
-type Widget = { type: string; field: string }
+type ChartType = 'value' | 'line' | 'bar' | 'area'
+type Widget = { type: string; field: string; chart: ChartType }
 type Preferences = { widgets: Widget[]; sections: string[]; catalog: Metric[] }
 type Props = { token: string; records: HealthRecord[]; date: string; today: string; onRecords: (records: HealthRecord[]) => void; onSections: (sections: string[]) => void; onDateChange: (date: string) => void }
 
@@ -99,7 +100,7 @@ export default function MetricDashboard({ token, records, date, today, onRecords
         return <button className="metric-tile" key={index} onClick={() => setDetail(widget)}>
           <span className="metric-category" data-category={category}>{category}</span>
           <strong>{label(widget.type)}</strong>
-          <span className="metric-value">{value === undefined ? '—' : display(value)}</span>
+          {widget.chart === 'value' ? <span className="metric-value">{value === undefined ? '—' : display(value)}</span> : <MetricChart records={forType(widget.type)} field={chosenField(widget)} chart={widget.chart} />}
           <small>{value === undefined ? record ? 'View readings' : 'No reading' : fieldLabel(chosenField(widget))}</small>
         </button>
       })}
@@ -110,7 +111,7 @@ export default function MetricDashboard({ token, records, date, today, onRecords
         <Checkbox.Group options={[{ label: 'Competition', value: 'competition' }, { label: 'Health overview', value: 'health' }]} value={sections} onChange={setSections}/>
         <h3>Selected metrics</h3>
         {draft?.map((widget, index) => <div className="metric-config-row" key={index}>
-          <div><strong>{label(widget.type)}</strong><Select size="small" value={widget.field} options={[{ label: 'Automatic field', value: '' }, ...Array.from(new Set([widget.field, ...options(widget.type)])).filter(Boolean).map(field => ({ label: fieldLabel(field), value: field }))]} onChange={field => setDraft(current => current!.map((item, i) => i === index ? { ...item, field } : item))}/></div>
+          <div><strong>{label(widget.type)}</strong><Select aria-label={`${label(widget.type)} data field`} size="small" value={widget.field} options={[{ label: 'Automatic field', value: '' }, ...Array.from(new Set([widget.field, ...options(widget.type)])).filter(Boolean).map(field => ({ label: fieldLabel(field), value: field }))]} onChange={field => setDraft(current => current!.map((item, i) => i === index ? { ...item, field } : item))}/><Select aria-label={`${label(widget.type)} visualization`} size="small" value={widget.chart ?? 'value'} options={[{label:'Number',value:'value'},{label:'Line chart',value:'line'},{label:'Bar chart',value:'bar'},{label:'Area chart',value:'area'}]} onChange={chart => setDraft(current => current!.map((item, i) => i === index ? { ...item, chart } : item))}/></div>
           <Button type="text" aria-label="Move up" disabled={index === 0} icon={<ChevronUp size={16}/>} onClick={() => move(index, -1)}/>
           <Button type="text" aria-label="Move down" disabled={index === draft.length - 1} icon={<ChevronDown size={16}/>} onClick={() => move(index, 1)}/>
           <Button type="text" aria-label="Remove metric" icon={<X size={16}/>} onClick={() => setDraft(current => current!.filter((_, i) => i !== index))}/>
@@ -119,7 +120,7 @@ export default function MetricDashboard({ token, records, date, today, onRecords
         <Input placeholder="Search health metrics" value={search} onChange={event => setSearch(event.target.value)}/>
         {Array.from(new Set(preferences?.catalog.map(metric => metric.category))).map(category => {
           const matching = preferences?.catalog.filter(metric => metric.category === category && label(metric.id).toLowerCase().includes(search.toLowerCase())) ?? []
-          return matching.length > 0 && <div key={category}><h4>{category}</h4><div className="metric-library">{matching.map(metric => <button key={metric.id} onClick={() => setDraft(current => [...current!, { type: metric.id, field: '' }])}><span>{label(metric.id)}{!metric.available && !forType(metric.id).length && <small className="metric-permission">No connected source</small>}</span><span>+</span></button>)}</div></div>
+          return matching.length > 0 && <div key={category}><h4>{category}</h4><div className="metric-library">{matching.map(metric => <button key={metric.id} onClick={() => setDraft(current => [...current!, { type: metric.id, field: '', chart: 'value' }])}><span>{label(metric.id)}{!metric.available && !forType(metric.id).length && <small className="metric-permission">No connected source</small>}</span><span>+</span></button>)}</div></div>
         })}
       </div>
     </Modal>
@@ -134,4 +135,29 @@ export default function MetricDashboard({ token, records, date, today, onRecords
       </div>}
     </Modal>
   </section>
+}
+
+function MetricChart({ records, field, chart }: { records: HealthRecord[]; field: string; chart: ChartType }) {
+  const points = records.slice(-7).map(record => {
+    const value = fields(record.value).find(([key]) => key === field)?.[1]
+    return { date: record.date, value: numeric(value) ? Number(value) : null }
+  }).filter((point): point is { date: string; value: number } => point.value !== null)
+  if (!points.length) return <span className="metric-chart-empty">No readings</span>
+  const width = 180, height = 52, pad = 5
+  const min = Math.min(...points.map(point => point.value)), max = Math.max(...points.map(point => point.value))
+  const x = (index: number) => points.length === 1 ? width / 2 : pad + index * (width - pad * 2) / (points.length - 1)
+  const y = (value: number) => max === min ? height / 2 : height - pad - (value - min) * (height - pad * 2) / (max - min)
+  const coords = points.map((point, index) => `${x(index)},${y(point.value)}`).join(' ')
+  return <span className="metric-chart-wrap" aria-label={`${chart} chart with ${points.length} readings`}>
+    <strong className="metric-chart-current">{display(points.at(-1)!.value)}</strong>
+    <svg className={`metric-chart metric-chart-${chart}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${fieldLabel(field)} over recent days`}>
+      {chart === 'bar' && points.map((point, index) => <rect key={point.date} x={x(index) - 5} y={y(point.value)} width="10" height={Math.max(2, height - pad - y(point.value))} rx="3"/>)}
+      {chart !== 'bar' && <>
+        {chart === 'area' && <polygon points={`${x(0)},${height - pad} ${coords} ${x(points.length - 1)},${height - pad}`}/>}
+        <polyline points={coords}/>
+        {points.map((point, index) => <circle key={point.date} cx={x(index)} cy={y(point.value)} r="2.5"/>)}
+      </>}
+    </svg>
+    <small>{points[0].date.slice(5)} – {points.at(-1)!.date.slice(5)}</small>
+  </span>
 }
