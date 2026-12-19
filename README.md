@@ -12,6 +12,14 @@ CalorieComp is an installable web app. Family members can sign in with Google an
 - **Backend** — Python, Django REST Framework, and PostgreSQL
 - **Health integration** — Google OAuth and the Google Health API for Fitbit data
 
+## Workout check-ins and notifications
+
+Install the PWA to the iPhone Home Screen and enable workout alerts from the bell icon. Starting a check-in opens a live selfie camera and automatically switches to the rear camera after the first capture. Confirming the check-in posts both photos and their associated workout results to accepted friends. The results appear when the matching workout syncs.
+
+The Docker Compose workout watcher checks subscribed users for new Google Health exercise sessions every five minutes. Google Health workout availability depends on device synchronization, so a watch-start event can only prompt once the session is available to the API. Run `python backend/manage.py watch_workouts --once` for a single detection pass.
+
+Development uses a stable development-only VAPID key. For production, generate a dedicated P-256 private key and configure `WEB_PUSH_PRIVATE_KEY` (base64url-encoded PKCS8 DER or PEM) and `WEB_PUSH_SUBJECT` (a real mailto or HTTPS contact). Keep that key stable across deployments and run the workout watcher alongside the API. HTTPS is required for camera and push features outside localhost.
+
 ## Reference
 
 - [Health data fields](docs/health-data-fields.md)

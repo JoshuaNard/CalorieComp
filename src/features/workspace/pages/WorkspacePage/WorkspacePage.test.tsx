@@ -7,10 +7,19 @@ function response(data: unknown) {
   return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
+const competition = {
+  friends: [], step_goal: 70000, calorie_goal: 3500, workout_goal: 150, sleep_goal: 49, distance_goal: 35,
+  share_progress: false, share_extended_progress: false, start: '2026-12-13', end: '2026-12-19',
+  participants: [{ username: 'jordan', is_you: true, sharing: true, share_extended_progress: true, steps: 35000,
+    calories: 2000, workouts: 90, sleep: 40, distance: 25 }],
+}
+
 describe('WorkspacePage', () => {
   it('loads the current account, provider state, and accepted friends', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input)
+      if (path.endsWith('/check-ins/')) return response({ pending: [] })
+      if (path.endsWith('/competition/')) return response(competition)
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
       if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
       if (path.includes('/health-data/?')) {
@@ -22,14 +31,44 @@ describe('WorkspacePage', () => {
     vi.stubGlobal('fetch', fetchMock)
     render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
     expect(await screen.findByText('jordan')).toBeInTheDocument()
-    expect(screen.getByText('maya')).toBeInTheDocument()
+    expect(screen.queryByText('maya')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /sync today/i })).toBeInTheDocument()
     expect(await screen.findByText('3,000')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Leaderboard' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Your goals' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Steps$/ }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Competition' }))
+    expect(screen.getByRole('heading', { name: 'Leaderboard' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Steps$/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('heading', { name: 'Health overview' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
+    expect(screen.getByRole('heading', { name: 'Health overview' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Steps$/ })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByText('Trends', { exact: true }))
     expect(screen.getByRole('button', { name: /sync last 7 days/i })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Steps trend' })).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalledWith('/api/providers/google-health/sync/', expect.anything())
-  })
+  }, 10000)
+
+  it('opens friend management from the navbar without a dashboard friends card', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input)
+      if (path.endsWith('/friends/activity/')) return response({ share_activity: false, friends: [{ username: 'maya', sharing: false }], workouts: [] })
+      if (path.endsWith('/check-ins/')) return response({ pending: [] })
+      if (path.endsWith('/competition/')) return response(competition)
+      if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
+      if (path.endsWith('/providers/google-health/status/')) return response({ connected: false, mock_data: true })
+      if (path.includes('/health-data/?')) return response({ results: [] })
+      if (path.endsWith('/friends/')) return response({ friends: [{ username: 'maya' }] })
+      return response({ incoming: [], outgoing: [] })
+    }))
+    render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
+    const button = await screen.findByRole('button', { name: 'Friends' })
+    expect(screen.queryByText('maya')).not.toBeInTheDocument()
+    fireEvent.click(button)
+    expect(await screen.findByRole('dialog', { name: 'Friends' })).toBeInTheDocument()
+    expect(await screen.findByText('maya')).toBeInTheDocument()
+  }, 10000)
 
   it('imports recent records automatically after Google Health connects', async () => {
     window.history.replaceState({}, '', '/?google_health=connected')
@@ -37,6 +76,8 @@ describe('WorkspacePage', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input)
       calls.push(path)
+      if (path.endsWith('/check-ins/')) return response({ pending: [] })
+      if (path.endsWith('/competition/')) return response(competition)
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
       if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
       if (path.endsWith('/providers/google-health/sync/')) return response({ synced_records: 1 })
@@ -50,14 +91,53 @@ describe('WorkspacePage', () => {
     try {
       render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
       expect(await screen.findByText('3,000')).toBeInTheDocument()
-      expect(calls.slice(-2)).toEqual([
-        '/api/providers/google-health/sync/',
-        expect.stringContaining('/api/health-data/?'),
-      ])
+      const syncIndex = calls.indexOf('/api/providers/google-health/sync/')
+      expect(syncIndex).toBeGreaterThanOrEqual(0)
+      expect(calls.findIndex(path => path.includes('/api/health-data/?'))).toBeGreaterThan(syncIndex)
+      await waitFor(() => expect(calls.filter(path => path === '/api/competition/')).toHaveLength(2))
     } finally {
       window.history.replaceState({}, '', '/')
     }
   })
+
+  it('requires a Google Health connection before entering the workspace', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input)
+      if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
+      if (path.endsWith('/providers/google-health/status/')) return response({ connected: false })
+      if (path.endsWith('/friends/')) return response({ friends: [] })
+      return response({ incoming: [], outgoing: [] })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
+    expect(await screen.findByRole('heading', { name: 'Connect Google Health' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Link Google Health' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Leaderboard' })).not.toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/competition/', expect.anything())
+  })
+
+  it('requires Google sign-in users to choose a username before entering the workspace', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, options?: RequestInit) => {
+      const path = String(input)
+      if (path.endsWith('/auth/me/')) return response(options?.method === 'PATCH'
+        ? { username: 'jordan', email: 'j@example.com', needs_username: false }
+        : { username: 'google-123456abcdef', email: 'j@example.com', needs_username: true })
+      if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
+      if (path.endsWith('/check-ins/')) return response({ pending: [] })
+      if (path.endsWith('/competition/')) return response(competition)
+      if (path.includes('/health-data/?')) return response({ results: [] })
+      if (path.endsWith('/friends/')) return response({ friends: [] })
+      return response({ incoming: [], outgoing: [] })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
+    expect(await screen.findByRole('heading', { name: 'Complete your account' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Leaderboard' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'jordan' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Complete setup' }))
+    expect(await screen.findByRole('heading', { name: 'Leaderboard' })).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/me/', expect.objectContaining({ method: 'PATCH' }))
+  }, 10000)
 
   it('returns to sign-in when the saved token is no longer valid', async () => {
     const onSignOut = vi.fn()

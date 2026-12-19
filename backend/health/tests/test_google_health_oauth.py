@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
-from ..models import Friendship, GoogleHealthConnection, HealthRecord, OAuthState
+from ..models import Friendship, GoogleAccount, GoogleHealthConnection, HealthRecord, OAuthState
 from ..services import decrypt_token, encrypt_token
 
 User = get_user_model()
@@ -58,9 +58,10 @@ class GoogleHealthOAuthTests(TestCase):
         response = self.client.get(reverse("google-health-callback"), {"error": "access_denied"})
         self.assertEqual(response.status_code, 400)
 
+    @patch("health.views.google_sign_in_identity", return_value={"sub": "google-subject"})
     @patch("health.views.identity_for_access_token")
     @patch("health.views.exchange_authorization_code")
-    def test_callback_exchanges_code_and_stores_encrypted_credentials(self, exchange, identity):
+    def test_callback_exchanges_code_and_stores_encrypted_credentials(self, exchange, identity, claims):
         state = "random-state"
         OAuthState.objects.create(
             user=self.user,
@@ -78,7 +79,7 @@ class GoogleHealthOAuthTests(TestCase):
             reverse("google-health-callback"), {"code": "auth-code", "state": state}
         )
         self.assertEqual(response.status_code, 302)
-        exchange.assert_called_once_with("auth-code", state)
+        exchange.assert_called_once_with("auth-code", state, sign_in=True)
         identity.assert_called_once_with("access-secret")
         connection = GoogleHealthConnection.objects.get(user=self.user)
         self.assertNotEqual(connection.access_token_encrypted, "access-secret")
@@ -86,6 +87,28 @@ class GoogleHealthOAuthTests(TestCase):
         self.assertEqual(decrypt_token(connection.access_token_encrypted), "access-secret")
         self.assertEqual(response["Location"], "http://localhost:3000?google_health=connected")
         self.assertFalse(OAuthState.objects.exists())
+        self.assertEqual(GoogleAccount.objects.get(subject="google-subject").user, self.user)
+
+    def test_cancelled_link_returns_to_account_setup(self):
+        state = "cancelled-state"
+        OAuthState.objects.create(user=self.user, state_hash=hashlib.sha256(state.encode()).hexdigest(),
+                                  expires_at=timezone.now() + timedelta(minutes=5))
+        response = self.client.get(reverse("google-health-callback"), {"state": state, "error": "access_denied"})
+        self.assertEqual(response["Location"], "http://localhost:3000?google_health=denied")
+        self.assertFalse(OAuthState.objects.exists())
+
+    @patch("health.views.google_sign_in_identity", return_value={"sub": "already-linked"})
+    @patch("health.views.identity_for_access_token", return_value={"healthUserId": "existing-health"})
+    @patch("health.views.exchange_authorization_code")
+    def test_cannot_link_a_google_identity_owned_by_another_account(self, exchange, identity, claims):
+        other = User.objects.create_user(username="other")
+        GoogleAccount.objects.create(user=other, subject="already-linked")
+        state = "conflicting-state"
+        OAuthState.objects.create(user=self.user, state_hash=hashlib.sha256(state.encode()).hexdigest(),
+                                  expires_at=timezone.now() + timedelta(minutes=5))
+        response = self.client.get(reverse("google-health-callback"), {"state": state, "code": "auth-code"})
+        self.assertEqual(response["Location"], "http://localhost:3000?google_health=account_conflict")
+        self.assertFalse(GoogleHealthConnection.objects.filter(user=self.user).exists())
 
     def test_callback_rejects_expired_state(self):
         state = "expired-state"

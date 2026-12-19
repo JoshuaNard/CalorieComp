@@ -56,13 +56,31 @@
 .auth-form .full-width { margin-top: 4px; }
 
 .google-sign-in {
-  margin-bottom: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
+
+.auth-link-notice { margin: 0; color: var(--muted-foreground); font-size: 12px; }
 
 .google-sign-in p {
   margin: 8px 0 0;
   color: var(--muted-foreground);
   font-size: 13px;
+}
+
+.account-setup-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+@media (max-width: 600px) {
+  .auth-page { padding: 18px 12px; gap: 14px; }
+  .auth-card .ant-card-body { padding: 16px; }
+  .auth-card h1 { font-size: 22px; margin-bottom: 12px; }
+  .auth-form { gap: 10px; }
+  .auth-switch { margin-top: 8px; }
+  .google-sign-in { margin-top: 12px; padding-top: 10px; }
+  .account-setup-actions { margin-top: 12px; gap: 5px; }
 }

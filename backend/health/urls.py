@@ -1,9 +1,12 @@
 from django.urls import path
+from .competition import competition
+from .checkins import checkins, checkin_detail, checkin_photo, workout_notifications
+from .profile import current_user
+from .social import friend_activity, friend_overview
 
 from .views import (
     api_login,
     api_logout,
-    current_user,
     google_health_callback,
     google_health_connect,
     google_health_status,
@@ -32,6 +35,13 @@ urlpatterns += [
     path("providers/google-health/sync/", google_health_sync, name="google-health-sync"),
     path("health-data/", health_data, name="health-data"),
     path("friends/", friends, name="friends"),
+    path("friends/activity/", friend_activity, name="friend-activity"),
+    path("friends/activity/<str:username>/", friend_overview, name="friend-overview"),
+    path("competition/", competition, name="competition"),
+    path("check-ins/", checkins, name="check-ins"),
+    path("check-ins/<int:checkin_id>/", checkin_detail, name="check-in-detail"),
+    path("check-ins/<int:checkin_id>/photo/<str:side>/", checkin_photo, name="check-in-photo"),
+    path("workout-notifications/", workout_notifications, name="workout-notifications"),
     path("friends/requests/", friend_requests, name="friend-requests"),
     path("friends/requests/<int:request_id>/respond/", respond_to_friend_request, name="respond-friend-request"),
 ]

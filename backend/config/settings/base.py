@@ -103,3 +103,6 @@ GOOGLE_HEALTH_DATA_TYPES = env.list(
     "GOOGLE_HEALTH_DATA_TYPES",
     default=["steps", "distance", "active-energy-burned", "sleep"],
 )
+
+WEB_PUSH_PRIVATE_KEY = env("WEB_PUSH_PRIVATE_KEY", default="")
+WEB_PUSH_SUBJECT = env("WEB_PUSH_SUBJECT", default="")

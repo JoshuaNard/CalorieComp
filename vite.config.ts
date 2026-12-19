@@ -8,6 +8,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: { importScripts: ['workout-notifications.js'] },
+      devOptions: { enabled: true },
       includeAssets: ['favicon.svg'],
       manifest: {
         name: 'CalorieComp',

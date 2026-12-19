@@ -25,6 +25,7 @@ class GoogleHealthConnection(TimestampedModel):
 
 
 class GoogleAccount(models.Model):
+    needs_username = models.BooleanField(default=False)
     subject = models.CharField(max_length=255, unique=True)
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
 
@@ -88,3 +89,48 @@ class Friendship(TimestampedModel):
                 name="friendship_cannot_target_self",
             ),
         ]
+
+
+class CompetitionPreferences(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    friends = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="competition_viewers", blank=True)
+    share_progress = models.BooleanField(default=False)
+    step_goal = models.PositiveIntegerField(default=70000)
+    calorie_goal = models.PositiveIntegerField(default=3500)
+    workout_goal = models.PositiveIntegerField(default=150)
+    sleep_goal = models.PositiveIntegerField(default=49)
+    distance_goal = models.PositiveIntegerField(default=35)
+    share_extended_progress = models.BooleanField(default=False)
+    share_activity = models.BooleanField(default=False)
+
+
+class UserProfile(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    birth_date = models.DateField(null=True, blank=True)
+    height_cm = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    weight_kg = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+
+
+class WorkoutCheckIn(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    started_at = models.DateTimeField()
+    provider_key = models.CharField(max_length=64, null=True, blank=True)
+    exercise_type = models.CharField(max_length=80, default="WORKOUT")
+    share_results = models.BooleanField(default=False)
+    front_photo = models.BinaryField(null=True, blank=True)
+    rear_photo = models.BinaryField(null=True, blank=True)
+    posted_at = models.DateTimeField(null=True, blank=True)
+    dismissed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("user", "provider_key"), name="unique_checkin_provider_workout"),
+        ]
+        ordering = ("-started_at", "-pk")
+
+
+class WorkoutPushSubscription(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    endpoint = models.CharField(max_length=2048, unique=True)
+    p256dh = models.CharField(max_length=128)
+    auth = models.CharField(max_length=64)

@@ -1,0 +1,45 @@
+.checkin-inline-error { color: #b3261e; font-size: 12px; }
+.workout-camera-modal .ant-modal-container { border-radius: 22px; }
+.live-checkin-camera { display: grid; gap: 12px; }
+.live-camera-viewfinder {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  max-height: min(58dvh, 485px);
+  min-height: 180px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #161c27;
+  color: #fff;
+}
+.live-camera-viewfinder video { display: block; width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+.live-camera-viewfinder .live-camera-mirror { transform: scaleX(-1); }
+.live-camera-step { position: absolute; z-index: 1; top: 12px; left: 12px; padding: 6px 11px; font-size: 12px; font-weight: 650; background: #101522bb; color: white; border-radius: 999px; }
+.live-camera-inset { position: absolute; z-index: 1; top: 47px; left: 12px; width: 26%; max-width: 112px; aspect-ratio: 3/4; object-fit: cover; border-radius: 12px; border: 2px solid #fff; box-shadow: 0 4px 14px #0004; }
+.live-camera-state { position: absolute; inset: 0; padding: 24px; display: grid; align-content: center; justify-items: center; gap: 10px; text-align: center; font-size: 13px; }
+.live-camera-state p { margin: 0; max-width: 240px; color: #dce5f2; }
+.live-camera-state .ant-spin { color: #fff; }
+.live-camera-controls { display: grid; justify-items: center; gap: 8px; }
+.live-camera-shutter { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; padding: 5px; border: 3px solid #232b3d; background: #fff; cursor: pointer; transition: transform .15s; }
+.live-camera-shutter span { width: 100%; height: 100%; border-radius: 50%; background: #232b3d; }
+.live-camera-shutter:active { transform: scale(.94); }
+.live-camera-shutter:disabled { opacity: .45; cursor: default; }
+.live-camera-shutter:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.live-camera-controls p { margin: 0; color: var(--muted-foreground); font-size: 12px; text-align: center; }
+.checkin-review-pair { position: relative; border-radius: 18px; overflow: hidden; background: #161c27; }
+.checkin-review-main { display: block; width: 100%; aspect-ratio: 3/4; max-height: min(48dvh, 400px); object-fit: cover; }
+.checkin-review-inset { position: absolute; left: 12px; top: 12px; width: 27%; max-width: 115px; aspect-ratio: 3/4; object-fit: cover; border: 2px solid #fff; border-radius: 12px; box-shadow: 0 4px 14px #0004; }
+.checkin-type-field { display: grid; gap: 5px; font-size: 13px; font-weight: 600; margin-top: 12px; }
+.checkin-post-note { font-size: 12px; color: var(--muted-foreground); margin: 10px 0 0; }
+.checkin-photo-pair { position: relative; overflow: hidden; border-radius: 13px; background: #e8edf4; }
+.checkin-photo-pair .checkin-primary-photo { display: block; width: 100%; aspect-ratio: 4/5; max-height: 540px; object-fit: cover; }
+.checkin-photo-swap { position: absolute; top: 12px; left: 12px; width: 28%; max-width: 124px; aspect-ratio: 3/4; padding: 0; border: 2px solid white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 14px #0005; background: #1d2232; cursor: pointer; }
+.checkin-photo-swap img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.checkin-photo-swap:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .live-camera-viewfinder { border-radius: 14px; max-height: 55dvh; }
+  .live-camera-controls { gap: 5px; }
+  .live-camera-shutter { width: 55px; height: 55px; }
+  .checkin-photo-pair .checkin-primary-photo { max-height: 410px; }
+  .checkin-photo-swap { top: 9px; left: 9px; border-radius: 10px; }
+}

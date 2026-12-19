@@ -1,8 +1,7 @@
-import { Button, Card, Input } from 'antd'
+import { Avatar, Button, Input } from 'antd'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { FriendRequest, FriendSummary } from '@/features/workspace/types'
-import '@/features/workspace/workspace-card.css'
 import '@/features/workspace/components/FriendsPanel/FriendsPanel.css'
 
 type Props = {
@@ -27,8 +26,7 @@ function FriendsPanel({ friends, incoming, outgoing, busy = false, onAdd, onResp
     }
   }
 
-  return <Card className="feature-card" aria-labelledby="friends-title">
-    <h2 id="friends-title">Friends</h2>
+  return <section className="friends-panel" aria-label="Friend management">
     <form className="friend-form" onSubmit={submit}>
       <Input aria-label="Friend username" placeholder="Enter a username" value={username} onChange={event => setUsername(event.target.value)} required />
       <Button htmlType="submit" disabled={busy}>Add friend</Button>
@@ -36,7 +34,7 @@ function FriendsPanel({ friends, incoming, outgoing, busy = false, onAdd, onResp
     {incoming.length > 0 && <div className="friend-group">
       <h3>Requests for you</h3>
       {incoming.map(item => <div className="friend-row" key={item.id}>
-        <strong>{item.username}</strong>
+        <Avatar size={32} aria-hidden="true">{item.username.slice(0, 1).toUpperCase()}</Avatar><strong>{item.username}</strong>
         <Button size="small" disabled={busy} onClick={() => onRespond(item.id, 'accept')}>Accept</Button>
         <Button type="text" size="small" disabled={busy} onClick={() => onRespond(item.id, 'decline')}>Decline</Button>
       </div>)}
@@ -44,16 +42,17 @@ function FriendsPanel({ friends, incoming, outgoing, busy = false, onAdd, onResp
     {outgoing.length > 0 && <div className="friend-group">
       <h3>Sent requests</h3>
       {outgoing.map(item => <div className="friend-row" key={item.id}>
-        <strong>{item.username}</strong>
+        <Avatar size={32} aria-hidden="true">{item.username.slice(0, 1).toUpperCase()}</Avatar><strong>{item.username}</strong>
         <small>Waiting for response</small>
       </div>)}
     </div>}
     <div className="friend-group">
+      <h3>Your friends ({friends.length})</h3>
       {friends.length ? friends.map(item => <div className="friend-row" key={item.username}>
-        <strong>{item.username}</strong>
+        <Avatar size={32} aria-hidden="true">{item.username.slice(0, 1).toUpperCase()}</Avatar><strong>{item.username}</strong>
       </div>) : <span className="empty-friends">No friends yet.</span>}
     </div>
-  </Card>
+  </section>
 }
 
 export default FriendsPanel

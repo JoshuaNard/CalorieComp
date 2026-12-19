@@ -130,6 +130,8 @@ def save_connection(user, credentials, identity: dict) -> GoogleHealthConnection
     granted_scopes = getattr(credentials, "granted_scopes", None) or credentials.scopes or requested_scopes()
     scopes = [scope for scope in granted_scopes if scope in requested_scopes()]
     previous = GoogleHealthConnection.objects.filter(user=user).first()
+    if previous is None and GoogleHealthConnection.objects.filter(health_user_id=health_user_id).exclude(user=user).exists():
+        raise ValueError("This Google Health account is already linked to another CalorieComp account")
     if previous and previous.health_user_id != health_user_id:
         raise ValueError("Reconnect with the Google account already linked to this CalorieComp account")
     refresh_token = credentials.refresh_token or (
@@ -240,17 +242,21 @@ def daily_rollup(access_token: str, data_type: str, start_day: date, end_day: da
 
 
 def sleep_sessions(access_token: str, start_day: date, end_day: date) -> list[dict]:
+    return health_sessions(access_token, "sleep", "civil_end_time", start_day, end_day)
+
+
+def health_sessions(access_token: str, data_type: str, time_field: str, start_day: date, end_day: date) -> list[dict]:
     response_points = []
     page_token = None
     params = {
         "filter": (
-            f'sleep.interval.civil_end_time >= "{start_day.isoformat()}" AND '
-            f'sleep.interval.civil_end_time < "{(end_day + timedelta(days=1)).isoformat()}"'
+            f'{data_type}.interval.{time_field} >= "{start_day.isoformat()}" AND '
+            f'{data_type}.interval.{time_field} < "{(end_day + timedelta(days=1)).isoformat()}"'
         ),
         "pageSize": 25,
     }
     headers = {"Authorization": f"Bearer {access_token}", "Accept": "application/json"}
-    url = f"{GOOGLE_API_BASE}/users/me/dataTypes/sleep/dataPoints:reconcile"
+    url = f"{GOOGLE_API_BASE}/users/me/dataTypes/{data_type}/dataPoints:reconcile"
     while True:
         page_params = dict(params)
         if page_token:
@@ -348,6 +354,46 @@ def _date_from_sleep(point: dict) -> date | None:
     return None
 
 
+def sync_exercise_sessions(user, access_token, start_day, end_day, *, record_empty_days=True):
+    from .checkins import prompt_for_synced_workout
+
+    stored = 0
+    sessions_by_day = {
+        start_day + timedelta(days=offset): []
+        for offset in range((end_day - start_day).days + 1)
+    }
+    for point in health_sessions(access_token, "exercise", "civil_start_time", start_day, end_day):
+        session = point.get("exercise")
+        if not isinstance(session, dict):
+            continue
+        interval = session.get("interval", {})
+        civil_date = interval.get("civilStartTime", {}).get("date")
+        if civil_date:
+            day = date(civil_date["year"], civil_date["month"], civil_date["day"])
+        else:
+            started = _timestamp(interval.get("startTime"))
+            if started is None:
+                continue
+            offset = interval.get("startUtcOffset", "0s")
+            try:
+                day = (started + timedelta(seconds=float(offset.removesuffix("s")))).date()
+            except (AttributeError, ValueError, OverflowError):
+                continue
+        if day in sessions_by_day:
+            sessions_by_day[day].append(session)
+    for day, sessions in sessions_by_day.items():
+        if not sessions and not record_empty_days:
+            continue
+        HealthRecord.objects.update_or_create(
+            user=user, data_type="exercise", recorded_on=day,
+            defaults={"value": {"sessions": sessions}, "source": "google_health"},
+        )
+        for session in sessions:
+            prompt_for_synced_workout(user, session)
+        stored += 1
+    return stored
+
+
 def sync_daily_health(user, start_day: date, end_day: date) -> int:
     if start_day > end_day:
         raise ValueError("start must be on or before end")
@@ -362,8 +408,13 @@ def sync_daily_health(user, start_day: date, end_day: date) -> int:
     data_types = list(settings.GOOGLE_HEALTH_DATA_TYPES)
     if "active-energy-burned" in data_types and "total-calories" not in data_types:
         data_types.append("total-calories")
+    if "active-energy-burned" in data_types and "exercise" not in data_types:
+        data_types.append("exercise")
     stored = 0
     for data_type in data_types:
+        if data_type == "exercise":
+            stored += sync_exercise_sessions(user, credentials.token, start_day, end_day)
+            continue
         if data_type == "sleep":
             sessions_by_day: dict[date, list[dict]] = {}
             for point in sleep_sessions(credentials.token, start_day, end_day):

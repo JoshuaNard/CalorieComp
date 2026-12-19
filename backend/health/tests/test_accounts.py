@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
-from ..models import Friendship, GoogleHealthConnection, HealthRecord, OAuthState
+from ..models import Friendship, GoogleAccount, GoogleHealthConnection, HealthRecord, OAuthState
 
 User = get_user_model()
 
@@ -72,6 +72,50 @@ class AccountApiTests(TestCase):
         allowed = self.client.get(reverse("current-user"))
         self.assertEqual(denied.status_code, 401)
         self.assertEqual(allowed.json()["username"], "jordan")
+
+    def test_profile_updates_personal_details_and_supports_clearing_optional_fields(self):
+        user = User.objects.create_user(username="jordan", email="old@example.com")
+        other = User.objects.create_user(username="alex")
+        self.client.force_authenticate(user)
+        self.assertIsNone(self.client.get(reverse("current-user")).json()["height_cm"])
+        data = {
+            "first_name": "Jordan", "last_name": "Lee", "email": "new@example.com",
+            "birth_date": "1995-04-15", "height_cm": 178.5, "weight_kg": 72.25,
+        }
+        response = self.client.patch(reverse("current-user"), data, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"username": "jordan", "needs_username": False, **data})
+        self.assertEqual(self.client.get(reverse("current-user")).json(), response.json())
+        response = self.client.patch(reverse("current-user"), {"weight_kg": None}, format="json")
+        self.assertIsNone(response.json()["weight_kg"])
+        self.assertEqual(response.json()["height_cm"], 178.5)
+        self.client.force_authenticate(other)
+        self.assertIsNone(self.client.get(reverse("current-user")).json()["birth_date"])
+
+    def test_invalid_profile_updates_preserve_existing_information(self):
+        user = User.objects.create_user(username="jordan", first_name="Jordan")
+        self.client.force_authenticate(user)
+        response = self.client.patch(reverse("current-user"), {
+            "first_name": "Changed", "birth_date": (timezone.localdate() + timedelta(days=1)).isoformat(),
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.client.get(reverse("current-user")).json()["first_name"], "Jordan")
+        self.assertEqual(self.client.patch(reverse("current-user"), {"height_cm": -20}, format="json").status_code, 400)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.patch(reverse("current-user"), {"first_name": "Other"}, format="json").status_code, 401)
+
+    def test_google_user_can_claim_username_once(self):
+        user = User.objects.create_user(username="google-123456abcdef")
+        GoogleAccount.objects.create(user=user, subject="subject", needs_username=True)
+        User.objects.create_user(username="taken")
+        self.client.force_authenticate(user)
+        self.assertTrue(self.client.get(reverse("current-user")).json()["needs_username"])
+        self.assertEqual(self.client.patch(reverse("current-user"), {"username": "taken"}, format="json").status_code, 409)
+        result = self.client.patch(reverse("current-user"), {"username": "jordan"}, format="json")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["username"], "jordan")
+        self.assertFalse(result.json()["needs_username"])
+        self.assertEqual(self.client.patch(reverse("current-user"), {"username": "another"}, format="json").status_code, 400)
 
     def test_logout_revokes_token(self):
         user = User.objects.create_user(username="jordan", password="a-long-password")

@@ -4,10 +4,10 @@ from random import Random
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 
-from health.models import Friendship, HealthRecord
+from health.models import CompetitionPreferences, Friendship, HealthRecord
 
 DEMO_HISTORY_DAYS = 90
 DEMO_PASSWORD = "caloriecomp-local-demo"
@@ -66,7 +66,25 @@ def daily_values(username, day, typical_steps, *, today):
         })
         stage_start = stage_end
 
+    workout_rng = Random(f"workout:{username}:{day.isoformat()}")
+    workout_minutes = max(0, round(steps / 260) + workout_rng.randint(-13, 13))
+    workout_start = datetime.combine(day, time(7, 0), tzinfo=UTC)
+    workouts = [{
+        "exerciseType": workout_rng.choice(["RUNNING", "WALKING", "BIKING", "AEROBIC_WORKOUT"]) if typical_steps > 8000
+        else workout_rng.choice(["WALKING", "BIKING", "AEROBIC_WORKOUT"]),
+        "activeDuration": f"{workout_minutes * 60}s",
+        "metricsSummary": {
+            "caloriesKcal": round(active * min(1, workout_minutes / 80), 1),
+            "distanceMillimeters": round(steps * 700 * min(1, workout_minutes / 90)),
+        },
+        "interval": {
+            "startTime": workout_start.isoformat(),
+            "endTime": (workout_start + timedelta(minutes=workout_minutes)).isoformat(),
+        },
+    }] if workout_minutes >= 12 else []
+
     return {
+        "exercise": {"sessions": workouts},
         "steps": {"countSum": str(steps)},
         "distance": {"millimetersSum": str(round(steps * rng.uniform(640, 810)))},
         "active-energy-burned": {"kcalSum": active},
@@ -131,6 +149,20 @@ class Command(BaseCommand):
 
         self.seed_friendship(users["demo-josh"], users["demo-josh1"], Friendship.Status.ACCEPTED)
         self.seed_friendship(users["demo-josh2"], users["demo-josh"], Friendship.Status.PENDING)
+
+        for username, user in users.items():
+            nearby = [friend for name, friend in users.items()
+                      if name != username and Friendship.objects.filter(
+                          status=Friendship.Status.ACCEPTED
+                      ).filter(
+                          models.Q(requester=user, recipient=friend) |
+                          models.Q(requester=friend, recipient=user)
+                      ).exists()]
+            preferences, created = CompetitionPreferences.objects.get_or_create(
+                user=user, defaults={"share_progress": True, "share_extended_progress": True, "share_activity": True}
+            )
+            if created:
+                preferences.friends.set(nearby)
 
         self.stdout.write(self.style.SUCCESS(
             "Seeded 90 days of mock data for demo-josh, demo-josh1, and demo-josh2."
