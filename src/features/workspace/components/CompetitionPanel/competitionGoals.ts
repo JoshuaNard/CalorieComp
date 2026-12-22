@@ -46,6 +46,9 @@ export type CompetitionView = {
   feed_scope: 'friends' | 'competitors'
   metric: MetricKey | 'overall'
 }
+/** Drop section keys this client doesn't know, e.g. when the API is newer than the loaded frontend. */
+export const knownSections = (sections: readonly string[]) =>
+  sections.filter((key): key is SectionKey => viewSections.some(section => section.key === key))
 export const defaultView: CompetitionView = {
   sections: viewSections.map(section => section.key), feed_scope: 'friends', metric: 'overall',
 }

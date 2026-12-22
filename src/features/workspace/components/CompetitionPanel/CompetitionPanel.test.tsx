@@ -156,4 +156,13 @@ describe('CompetitionPanel', () => {
     expect(within(dialog).getAllByText('Not shared')).toHaveLength(5)
     expect(within(dialog).getByText(/maya isn't sharing steps/)).toBeInTheDocument()
   })
+
+  it('ignores layout sections this version does not know instead of crashing', async () => {
+    mockApi(undefined, { ...competition, view: { ...competition.view, sections: ['summary', 'from-the-future', 'leaderboard'] } })
+    render(<CompetitionPanel token="token" friends={[{ username: 'maya' }]}/>)
+    expect(await screen.findByRole('heading', { name: 'Leaderboard' })).toBeInTheDocument()
+    expect(Array.from(document.querySelectorAll('[data-section]')).map(node => node.getAttribute('data-section'))).toEqual(['summary', 'leaderboard'])
+    fireEvent.click(screen.getByRole('button', { name: 'Customize competition' }))
+    expect(await screen.findByRole('dialog', { name: 'Customize competition' })).toBeInTheDocument()
+  })
 })

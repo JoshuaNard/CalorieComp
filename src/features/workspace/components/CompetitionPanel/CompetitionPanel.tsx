@@ -11,7 +11,7 @@ import CompetitionCustomize from './CompetitionCustomize'
 import { DailyPace, Highlights } from './CompetitionInsights'
 import { CompetitorCards, CompetitorDetail } from './Competitors'
 import { ActivityRings, GoalRing } from './GoalRings'
-import { dateLabel, defaultView, hasData, metrics, number, progress, score } from './competitionGoals'
+import { dateLabel, defaultView, hasData, knownSections, metrics, number, progress, score } from './competitionGoals'
 import type { CompetitionView, Goals, MetricKey, Participant } from './competitionGoals'
 import './CompetitionPanel.css'
 
@@ -98,7 +98,7 @@ function CompetitionPanel({ token, username, friends, mockData, onSync, syncing,
     hasData(person) && score(person, competition) > overallScore
   ).length
 
-  const view = competition.view ?? defaultView
+  const view = competition.view ? { ...competition.view, sections: knownSections(competition.view.sections) } : defaultView
   const participantNames = competition.participants.map(person => person.username)
   const sections: Record<CompetitionView['sections'][number], ReactNode> = {
     summary: you && <section className="competition-hero" aria-label="Your weekly progress">

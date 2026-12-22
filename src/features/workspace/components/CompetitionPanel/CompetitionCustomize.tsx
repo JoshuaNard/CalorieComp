@@ -1,14 +1,14 @@
 import { Button, Modal, Segmented, Select, Switch } from 'antd'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { metrics, viewSections } from './competitionGoals'
+import { knownSections, metrics, viewSections } from './competitionGoals'
 import type { CompetitionView, SectionKey } from './competitionGoals'
 
 type Row = { key: SectionKey; visible: boolean }
 
 function rowsOf(view: CompetitionView): Row[] {
   return [
-    ...view.sections.map(key => ({ key, visible: true })),
+    ...knownSections(view.sections).map(key => ({ key, visible: true })),
     ...viewSections.filter(section => !view.sections.includes(section.key)).map(section => ({ key: section.key, visible: false })),
   ]
 }
