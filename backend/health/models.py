@@ -102,6 +102,7 @@ class CompetitionPreferences(models.Model):
     distance_goal = models.PositiveIntegerField(default=35)
     share_extended_progress = models.BooleanField(default=False)
     share_activity = models.BooleanField(default=False)
+    view = models.JSONField(default=dict, blank=True)
 
 
 class UserProfile(models.Model):
@@ -117,6 +118,10 @@ class WorkoutCheckIn(models.Model):
     provider_key = models.CharField(max_length=64, null=True, blank=True)
     exercise_type = models.CharField(max_length=80, default="WORKOUT")
     share_results = models.BooleanField(default=False)
+    caption = models.CharField(max_length=280, blank=True, default="")
+    manual_minutes = models.FloatField(null=True, blank=True)
+    manual_calories = models.FloatField(null=True, blank=True)
+    manual_distance = models.FloatField(null=True, blank=True)
     front_photo = models.BinaryField(null=True, blank=True)
     rear_photo = models.BinaryField(null=True, blank=True)
     posted_at = models.DateTimeField(null=True, blank=True)

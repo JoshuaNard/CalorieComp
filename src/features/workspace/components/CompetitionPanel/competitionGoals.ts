@@ -20,3 +20,46 @@ export const progress = (value: number | null, goal: number) => Math.min(100, Ma
 export const hasData = (person: MetricTotals) => metrics.some(metric => person[metric.key] != null)
 export const score = (person: MetricTotals, goals: Goals) =>
   Math.floor(metrics.reduce((sum, metric) => sum + progress(person[metric.key], goals[metric.goal]), 0) / metrics.length)
+
+export type DayTotals = MetricTotals & { date: string }
+export type Participant = MetricTotals & {
+  username: string
+  is_you: boolean
+  sharing: boolean
+  share_extended_progress: boolean
+  check_ins?: number
+  days?: DayTotals[]
+}
+
+export const viewSections = [
+  { key: 'summary', label: 'Weekly summary', description: 'Your rings, rank and goals reached' },
+  { key: 'competitors', label: 'Competitors', description: 'A card for each friend with all of their totals' },
+  { key: 'feed', label: 'Workout feed', description: 'Swipe through workout photos and their results' },
+  { key: 'highlights', label: 'Highlights', description: 'Goal leaders, your best day and check-ins' },
+  { key: 'goals', label: 'Your goals', description: 'Progress toward each weekly target' },
+  { key: 'daily', label: 'Daily pace', description: 'Day-by-day totals for every competitor' },
+  { key: 'leaderboard', label: 'Leaderboard', description: 'Rankings overall or by goal' },
+] as const
+export type SectionKey = typeof viewSections[number]['key']
+export type CompetitionView = {
+  sections: SectionKey[]
+  feed_scope: 'friends' | 'competitors'
+  metric: MetricKey | 'overall'
+}
+export const defaultView: CompetitionView = {
+  sections: viewSections.map(section => section.key), feed_scope: 'friends', metric: 'overall',
+}
+
+/** Whether a participant's value for a metric is visible to the signed-in user. */
+export const metricShared = (person: Participant, key: MetricKey) =>
+  person.is_you || (key === 'steps' ? person.sharing : person.share_extended_progress)
+export const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
+const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' })
+export const weekdayLabel = (value: string) => weekday.format(new Date(`${value}T00:00:00Z`))
+
+/** Overall place among competitors with data, or null when the person has no shared data. */
+export function overallRank(person: Participant, participants: Participant[], goals: Goals) {
+  if (!hasData(person)) return null
+  const own = score(person, goals)
+  return 1 + participants.filter(other => hasData(other) && score(other, goals) > own).length
+}

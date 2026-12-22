@@ -43,3 +43,11 @@
   .checkin-photo-pair .checkin-primary-photo { max-height: 410px; }
   .checkin-photo-swap { top: 9px; left: 9px; border-radius: 10px; }
 }
+.checkin-details { display: grid; gap: 10px; margin-top: 14px; }
+.checkin-details h3 { margin: 0; font-size: 15px; letter-spacing: -.2px; }
+.checkin-details .checkin-type-field { margin-top: 0; }
+.checkin-detail-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.checkin-detail-inputs label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; }
+.checkin-detail-inputs .ant-input-number { width: 100%; }
+.checkin-synced-results { display: grid; gap: 3px; margin: 0; padding: 10px 12px; border-radius: 12px; background: #e9f6ee; color: #1d6b45; font-size: 14px; font-weight: 650; }
+.checkin-synced-results strong { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }

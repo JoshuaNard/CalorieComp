@@ -108,7 +108,7 @@ export default function MetricDashboard({ token, records, date, today, onRecords
     <Modal title="Customize overview" open={draft !== null} onCancel={() => setDraft(null)} onOk={save} okText="Save view" confirmLoading={saving} width={650}>
       <div className="metric-customize">
         <h3>Overview sections</h3>
-        <Checkbox.Group options={[{ label: 'Competition', value: 'competition' }, { label: 'Health overview', value: 'health' }]} value={sections} onChange={setSections}/>
+        <Checkbox.Group options={[{ label: 'Health overview', value: 'health' }]} value={sections} onChange={setSections}/>
         <h3>Selected metrics</h3>
         {draft?.map((widget, index) => <div className="metric-config-row" key={index}>
           <div><strong>{label(widget.type)}</strong><Select aria-label={`${label(widget.type)} data field`} size="small" value={widget.field} options={[{ label: 'Automatic field', value: '' }, ...Array.from(new Set([widget.field, ...options(widget.type)])).filter(Boolean).map(field => ({ label: fieldLabel(field), value: field }))]} onChange={field => setDraft(current => current!.map((item, i) => i === index ? { ...item, field } : item))}/><Select aria-label={`${label(widget.type)} visualization`} size="small" value={widget.chart ?? 'value'} options={[{label:'Number',value:'value'},{label:'Line chart',value:'line'},{label:'Bar chart',value:'bar'},{label:'Area chart',value:'area'}]} onChange={chart => setDraft(current => current!.map((item, i) => i === index ? { ...item, chart } : item))}/></div>

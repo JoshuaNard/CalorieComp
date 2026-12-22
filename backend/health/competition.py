@@ -2,12 +2,13 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import CompetitionPreferences, GoogleAccount, GoogleHealthConnection, HealthRecord
+from .models import CompetitionPreferences, GoogleAccount, GoogleHealthConnection, HealthRecord, WorkoutCheckIn
 from .friendships import accepted_friends
 from .workouts import number, workout_minutes
 
@@ -26,6 +27,26 @@ METRICS = {
     "sleep": "sleep",
     "distance": "distance",
 }
+
+VIEW_SECTIONS = ["summary", "competitors", "feed", "highlights", "goals", "daily", "leaderboard"]
+DEFAULT_VIEW = {"sections": VIEW_SECTIONS, "feed_scope": "friends", "metric": "overall"}
+
+
+def competition_view(stored):
+    view = {**DEFAULT_VIEW, **(stored if isinstance(stored, dict) else {})}
+    return {key: view[key] for key in DEFAULT_VIEW}
+
+
+def valid_view(view):
+    if not isinstance(view, dict) or set(view) - set(DEFAULT_VIEW):
+        return False
+    sections = view.get("sections", DEFAULT_VIEW["sections"])
+    return (
+        isinstance(sections, list) and len(sections) == len(set(sections))
+        and all(section in VIEW_SECTIONS for section in sections)
+        and view.get("feed_scope", "friends") in ("friends", "competitors")
+        and view.get("metric", "overall") in ("overall", *METRICS.values())
+    )
 
 
 def session_total(value, field, *, divisor=1):
@@ -97,6 +118,9 @@ def competition(request):
             return Response({"error": "Select accepted friends only."}, status=400)
         if type(sharing) is not bool or type(extended_sharing) is not bool:
             return Response({"error": "Choose whether to share progress."}, status=400)
+        view = request.data.get("view", preferences.view)
+        if view and not valid_view(view):
+            return Response({"error": "Invalid competition layout."}, status=400)
         for field, limit in GOAL_LIMITS.items():
             goal = request.data.get(field, getattr(preferences, field))
             if type(goal) is not int or not 1 <= goal <= limit:
@@ -104,7 +128,8 @@ def competition(request):
             setattr(preferences, field, goal)
         preferences.share_progress = sharing
         preferences.share_extended_progress = extended_sharing
-        preferences.save(update_fields=[*GOAL_LIMITS, "share_progress", "share_extended_progress"])
+        preferences.view = competition_view(view) if view else {}
+        preferences.save(update_fields=[*GOAL_LIMITS, "share_progress", "share_extended_progress", "view"])
         preferences.friends.set([friends[name] for name in selected])
 
     selected_friends = list(preferences.friends.filter(pk__in=[friend.pk for friend in friends.values()]))
@@ -118,6 +143,7 @@ def competition(request):
     end = timezone.localdate()
     start = end - timedelta(days=6)
     totals = {}
+    daily = {}
     records = HealthRecord.objects.filter(
         user_id__in=visible_ids, data_type__in=METRICS, recorded_on__range=(start, end)
     )
@@ -131,6 +157,14 @@ def competition(request):
         if value is not None:
             key = (record.user_id, metric)
             totals[key] = totals.get(key, 0) + value
+            day_key = (record.user_id, metric, record.recorded_on)
+            daily[day_key] = daily.get(day_key, 0) + value
+
+    participant_ids = [request.user.pk, *(user.pk for user in selected_friends)]
+    checkin_counts = dict(WorkoutCheckIn.objects.filter(
+        user_id__in=participant_ids, posted_at__isnull=False, posted_at__date__range=(start, end),
+    ).values_list("user_id").annotate(count=Count("pk")))
+    dates = [start + timedelta(days=offset) for offset in range(7)]
 
     participants = []
     for user in [request.user, *selected_friends]:
@@ -147,6 +181,14 @@ def competition(request):
                 metric: round(totals[(user.pk, metric)], 2) if (user.pk, metric) in totals else None
                 for metric in METRICS.values()
             },
+            "check_ins": checkin_counts.get(user.pk, 0),
+            "days": [
+                {"date": day, **{
+                    metric: round(daily[(user.pk, metric, day)], 2) if (user.pk, metric, day) in daily else None
+                    for metric in METRICS.values()
+                }}
+                for day in dates
+            ],
         })
     participants.sort(key=lambda participant: (
         participant["steps"] is None, -(participant["steps"] or 0), participant["username"]
@@ -159,4 +201,5 @@ def competition(request):
         "start": start,
         "end": end,
         "participants": participants,
+        "view": competition_view(preferences.view),
     })

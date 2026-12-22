@@ -1,5 +1,5 @@
 import { Avatar, Button, Popconfirm, Segmented, Skeleton, Switch } from 'antd'
-import { Activity, ArrowLeft, Bike, ChevronRight, Dumbbell, Footprints, RefreshCw, Trash2, UsersRound } from 'lucide-react'
+import { ArrowLeft, ChevronRight, RefreshCw, Trash2, UsersRound } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { apiRequest } from '@/shared/api/client'
@@ -11,6 +11,7 @@ import type { Goals, MetricTotals } from '@/features/workspace/components/Compet
 import type { FriendRequest, FriendSummary } from '@/features/workspace/types'
 import CheckInPhotos from '@/features/workspace/components/WorkoutCheckIn/CheckInPhotos'
 import type { CheckIn, WorkoutResults } from '@/features/workspace/components/WorkoutCheckIn/types'
+import { workoutIcon, workoutName } from '@/features/workspace/components/WorkoutCheckIn/workoutDisplay'
 import './FriendsSocial.css'
 
 type Workout = WorkoutResults & {
@@ -49,15 +50,8 @@ function initials(username: string) {
   return username.slice(0, 1).toUpperCase()
 }
 
-function workoutName(type: string) {
-  if (!type || type.endsWith('UNSPECIFIED')) return 'Workout'
-  const label = type.replaceAll('_', ' ').toLowerCase()
-  return label.charAt(0).toUpperCase() + label.slice(1)
-}
-
 function WorkoutHeading({ type }: { type: string }) {
-  const Icon = /BIK|CYCL/.test(type) ? Bike : /RUN|WALK|HIK/.test(type) ? Footprints :
-    /STRENGTH|WEIGHT/.test(type) ? Dumbbell : Activity
+  const Icon = workoutIcon(type)
   return <div className="social-workout-main">
     <div className="social-workout-icon"><Icon size={24} aria-hidden="true"/></div>
     <h4>{workoutName(type)}</h4>
@@ -106,6 +100,7 @@ function PhotoPost({ checkin, token, username, onOpenFriend, onRemove }: {
     </div>
     <WorkoutHeading type={checkin.type}/>
     <CheckInPhotos token={token} checkin={checkin}/>
+    {checkin.caption && <p className="social-caption">{checkin.caption}</p>}
     {checkin.results && Object.values(checkin.results).some(value => value != null)
       ? <WorkoutReadings results={checkin.results}/>
       : <p className="social-results-pending">{checkin.results_shared === false ? 'Workout results are private.' : 'Workout results will appear after sync.'}</p>}

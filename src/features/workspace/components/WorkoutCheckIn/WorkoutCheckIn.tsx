@@ -1,23 +1,44 @@
-import { Button, Modal, Select } from 'antd'
+import { Button, Input, InputNumber, Modal, Select } from 'antd'
 import { Bell, BellOff, Dumbbell, ImagePlus, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '@/shared/api/client'
 import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
 import { disableWorkoutNotifications, enableWorkoutNotifications, notificationStatus, pushSupported } from './workoutNotifications'
-import type { CheckIn } from './types'
+import type { CheckIn, RecentWorkout, WorkoutResults } from './types'
+import { WORKOUT_TYPES, workoutName } from './workoutDisplay'
 import LiveCamera from './LiveCamera'
 import './WorkoutCheckIn.css'
 
 type CapturedPhoto = { file: File; url: string }
 type CameraSide = 'rear' | 'front'
+type Details = WorkoutResults & { caption: string }
 
-function WorkoutCheckIn({ token, refreshVersion }: { token: string; refreshVersion?: number }) {
+const emptyDetails: Details = { minutes: null, calories: null, distance: null, caption: '' }
+const timeFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
+
+export function workoutSummary(results: WorkoutResults) {
+  return [
+    results.minutes != null && `${decimal.format(results.minutes)} min`,
+    results.calories != null && `${decimal.format(results.calories)} kcal`,
+    results.distance != null && `${decimal.format(results.distance)} km`,
+  ].filter(Boolean).join(' · ')
+}
+
+function hasResults(results?: WorkoutResults | null): results is WorkoutResults {
+  return Boolean(results && Object.values(results).some(value => value != null))
+}
+
+function WorkoutCheckIn({ token, refreshVersion, onPosted }: { token: string; refreshVersion?: number; onPosted?: () => void }) {
   const [pending, setPending] = useState<CheckIn[]>([])
   const [current, setCurrent] = useState<CheckIn | null>(null)
   const [front, setFront] = useState<CapturedPhoto | null>(null)
   const [rear, setRear] = useState<CapturedPhoto | null>(null)
   const [busy, setBusy] = useState(false)
   const [exerciseType, setExerciseType] = useState('WORKOUT')
+  const [recent, setRecent] = useState<RecentWorkout[]>([])
+  const [attached, setAttached] = useState<string | null>(null)
+  const [details, setDetails] = useState<Details>(emptyDetails)
   const [error, setError] = useState('')
   const [alertStatus, setAlertStatus] = useState<Awaited<ReturnType<typeof notificationStatus>>>(null)
   const [alertBusy, setAlertBusy] = useState(false)
@@ -28,8 +49,9 @@ function WorkoutCheckIn({ token, refreshVersion }: { token: string; refreshVersi
 
   const loadPending = useCallback(async () => {
     try {
-      const result = await apiRequest<{ pending: CheckIn[] }>('/check-ins/', token)
+      const result = await apiRequest<{ pending: CheckIn[]; recent_workouts?: RecentWorkout[] }>('/check-ins/', token)
       setPending(result.pending)
+      setRecent(result.recent_workouts ?? [])
       const linked = linkId.current && result.pending.find(item => String(item.id) === linkId.current)
       const newest = linked || result.pending.find(item => !shown.current.has(item.id))
       if (newest && !shown.current.has(newest.id)) {
@@ -60,6 +82,8 @@ function WorkoutCheckIn({ token, refreshVersion }: { token: string; refreshVersi
 
   useEffect(() => {
     setExerciseType(current?.type || 'WORKOUT')
+    setAttached(null)
+    setDetails(emptyDetails)
   }, [current?.id, current?.type])
 
   useEffect(() => {
@@ -118,9 +142,17 @@ function WorkoutCheckIn({ token, refreshVersion }: { token: string; refreshVersi
       body.append('front', front.file)
       body.append('rear', rear.file)
       body.append('exercise_type', exerciseType)
+      if (attached) body.append('workout_key', attached)
+      // Synced results take precedence, so only send typed values when nothing synced is attached.
+      if (!syncedResults) for (const field of ['minutes', 'calories', 'distance'] as const) {
+        if (details[field] != null) body.append(field, String(details[field]))
+      }
+      if (details.caption.trim()) body.append('caption', details.caption.trim())
       await apiRequest(`/check-ins/${current.id}/`, token, { method: 'POST', body })
       setPending(items => items.filter(item => item.id !== current.id))
+      if (attached) setRecent(items => items.filter(item => item.key !== attached))
       close()
+      onPosted?.()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not post your check-in.')
     } finally {
@@ -161,6 +193,15 @@ function WorkoutCheckIn({ token, refreshVersion }: { token: string; refreshVersi
   }
 
   const bothCaptured = Boolean(front && rear)
+  const attachedWorkout = recent.find(item => item.key === attached)
+  const syncedResults = attachedWorkout ?? (hasResults(current?.results) ? current?.results : null)
+  const typeLocked = Boolean(current?.linked_workout || attachedWorkout)
+
+  function attach(key: string | null) {
+    setAttached(key)
+    const workout = recent.find(item => item.key === key)
+    if (workout) setExerciseType(workout.type)
+  }
   return <>
     <Button type="primary" icon={<Dumbbell size={16}/>} loading={busy && !current} onClick={start}>{pending.length ? 'Finish check-in' : 'Workout check-in'}</Button>
     <Button icon={alertStatus?.subscribed ? <Bell size={16}/> : <BellOff size={16}/>} aria-label="Workout notification settings" title="Workout alerts"
@@ -189,22 +230,39 @@ function WorkoutCheckIn({ token, refreshVersion }: { token: string; refreshVersi
           <img className="checkin-review-main" src={rear.url} alt="Captured workout"/>
           <img className="checkin-review-inset" src={front.url} alt="Captured selfie"/>
         </div>
-        <label className="checkin-type-field">Workout type
-          <Select aria-label="Workout type" value={exerciseType} onChange={setExerciseType} disabled={Boolean(current.linked_workout)}
-            options={[
-              { value: 'WORKOUT', label: 'Workout' },
-              { value: 'RUNNING', label: 'Running' },
-              { value: 'WALKING', label: 'Walking' },
-              { value: 'BIKING', label: 'Cycling' },
-              { value: 'STRENGTH_TRAINING', label: 'Strength training' },
-              { value: 'AEROBIC_WORKOUT', label: 'Aerobic workout' },
-              { value: 'HIKING', label: 'Hiking' },
-              { value: 'SWIMMING', label: 'Swimming' },
-              ...(current.type && !['WORKOUT', 'RUNNING', 'WALKING', 'BIKING', 'STRENGTH_TRAINING', 'AEROBIC_WORKOUT', 'HIKING', 'SWIMMING'].includes(current.type)
-                ? [{ value: current.type, label: current.type.replaceAll('_', ' ').toLowerCase() }] : []),
-            ]}/>
-        </label>
-        <p className="checkin-post-note">Your photos and synced workout results will be shared with accepted friends. Results appear after your Fitbit syncs.</p>
+        <section className="checkin-details" aria-label="Workout details">
+          <h3>Workout details</h3>
+          {!current.linked_workout && recent.length > 0 && <label className="checkin-type-field">Attach a synced workout
+            <Select aria-label="Attach a synced workout" value={attached ?? ''} onChange={value => attach(value || null)}
+              options={[{ value: '', label: 'Enter details myself' }, ...recent.map(workout => ({
+                value: workout.key,
+                label: `${workoutName(workout.type)} · ${timeFormat.format(new Date(workout.started_at))}${hasResults(workout) ? ` · ${workoutSummary(workout)}` : ''}`,
+              }))]}/>
+          </label>}
+          <label className="checkin-type-field">Workout type
+            <Select aria-label="Workout type" value={exerciseType} onChange={setExerciseType} disabled={typeLocked}
+              options={[
+                ...WORKOUT_TYPES,
+                ...(exerciseType && !WORKOUT_TYPES.some(item => item.value === exerciseType)
+                  ? [{ value: exerciseType, label: workoutName(exerciseType) }] : []),
+              ]}/>
+          </label>
+          {syncedResults && hasResults(syncedResults)
+            ? <p className="checkin-synced-results"><strong>From your synced workout</strong>{workoutSummary(syncedResults)}</p>
+            : <div className="checkin-detail-inputs">
+              <label>Duration (min)<InputNumber aria-label="Duration in minutes" min={0} max={1440} value={details.minutes}
+                onChange={value => setDetails(current => ({ ...current, minutes: value }))}/></label>
+              <label>Energy (kcal)<InputNumber aria-label="Energy in kilocalories" min={0} max={10000} value={details.calories}
+                onChange={value => setDetails(current => ({ ...current, calories: value }))}/></label>
+              <label>Distance (km)<InputNumber aria-label="Distance in kilometers" min={0} max={500} step={0.1} value={details.distance}
+                onChange={value => setDetails(current => ({ ...current, distance: value }))}/></label>
+            </div>}
+          <label className="checkin-type-field">Caption
+            <Input.TextArea aria-label="Caption" placeholder="How did it go?" maxLength={280} showCount autoSize={{ minRows: 2, maxRows: 4 }}
+              value={details.caption} onChange={event => setDetails(current => ({ ...current, caption: event.target.value }))}/>
+          </label>
+        </section>
+        <p className="checkin-post-note">Your photos and workout details are shared with accepted friends.{!syncedResults && ' If this workout syncs from your Fitbit later, its recorded results replace what you entered.'}</p>
       </>}
     </Modal>}
   </>

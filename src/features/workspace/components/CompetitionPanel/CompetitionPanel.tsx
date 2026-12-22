@@ -1,14 +1,18 @@
 import { Button, Checkbox, InputNumber, Modal, Select, Skeleton } from 'antd'
-import { ArrowUpRight, Check, RefreshCw, Settings2, Trophy, UserRoundPlus } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
-import type { CSSProperties } from 'react'
+import { ArrowUpRight, Check, ChevronRight, RefreshCw, Settings2, SlidersHorizontal, Trophy, UserRoundPlus } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { apiRequest } from '@/shared/api/client'
 import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
 import type { FriendSummary } from '@/features/workspace/types'
 import WorkoutCheckIn from '@/features/workspace/components/WorkoutCheckIn/WorkoutCheckIn'
+import WorkoutFeed from '@/features/workspace/components/WorkoutFeed/WorkoutFeed'
+import CompetitionCustomize from './CompetitionCustomize'
+import { DailyPace, Highlights } from './CompetitionInsights'
+import { CompetitorCards, CompetitorDetail } from './Competitors'
 import { ActivityRings, GoalRing } from './GoalRings'
-import { dateLabel, hasData, metrics, number, progress, score } from './competitionGoals'
-import type { Goals, MetricKey, MetricTotals } from './competitionGoals'
+import { dateLabel, defaultView, hasData, metrics, number, progress, score } from './competitionGoals'
+import type { CompetitionView, Goals, MetricKey, Participant } from './competitionGoals'
 import './CompetitionPanel.css'
 
 type Preferences = Goals & {
@@ -16,16 +20,11 @@ type Preferences = Goals & {
   share_progress: boolean
   share_extended_progress: boolean
 }
-type Participant = MetricTotals & {
-  username: string
-  is_you: boolean
-  sharing: boolean
-  share_extended_progress: boolean
-}
 type Competition = Preferences & {
   start: string
   end: string
   participants: Participant[]
+  view?: CompetitionView
 }
 
 
@@ -42,15 +41,19 @@ function preferencesOf(competition: Competition): Preferences {
   }
 }
 
-function CompetitionPanel({ token, friends, mockData, onSync, syncing, refreshVersion }: { token: string; friends: FriendSummary[]; mockData?: boolean; onSync?: () => Promise<void>; syncing?: boolean; refreshVersion?: number }) {
+function CompetitionPanel({ token, username, friends, mockData, onSync, syncing, refreshVersion }: { token: string; username?: string; friends: FriendSummary[]; mockData?: boolean; onSync?: () => Promise<void>; syncing?: boolean; refreshVersion?: number }) {
   const [competition, setCompetition] = useState<Competition | null>(null)
   const [draft, setDraft] = useState<Preferences | null>(null)
   const [selected, setSelected] = useState<MetricKey | 'overall'>('overall')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [customizeOpen, setCustomizeOpen] = useState(false)
+  const [feedVersion, setFeedVersion] = useState(0)
+  const [competitor, setCompetitor] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const appliedDefault = useRef(false)
 
-  const load = useCallback(async (preferences?: Preferences) => {
+  const load = useCallback(async (preferences?: Preferences & { view?: CompetitionView }) => {
     setBusy(true)
     setError('')
     try {
@@ -58,9 +61,14 @@ function CompetitionPanel({ token, friends, mockData, onSync, syncing, refreshVe
         method: 'PUT', body: JSON.stringify(preferences),
       } : {})
       setCompetition(result)
-      if (preferences) setSettingsOpen(false)
+      if (!appliedDefault.current || preferences?.view) {
+        appliedDefault.current = true
+        setSelected(result.view?.metric ?? 'overall')
+      }
+      return true
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load competition.')
+      return false
     } finally {
       setBusy(false)
     }
@@ -90,19 +98,10 @@ function CompetitionPanel({ token, friends, mockData, onSync, syncing, refreshVe
     hasData(person) && score(person, competition) > overallScore
   ).length
 
-  return <section className="competition-screen" aria-label="Competition dashboard">
-    {error && !settingsOpen && <StatusMessage kind="error">{error}</StatusMessage>}
-    <div className="competition-toolbar">
-      <div className="competition-period"><span className="competition-live-dot"/> Last 7 days {mockData && <span>· Sample data</span>} <span>·</span> {dateLabel(competition.start)} – {dateLabel(competition.end)}</div>
-      <div className="competition-actions">
-        <WorkoutCheckIn token={token} refreshVersion={refreshVersion}/>
-        <Button className="competition-refresh" icon={<RefreshCw size={16}/>} aria-label={onSync ? 'Sync competition week' : 'Refresh competition'} disabled={busy || syncing} loading={syncing}
-          onClick={() => onSync ? onSync() : load()}><span className="competition-action-label">{onSync ? 'Sync week' : 'Refresh'}</span></Button>
-        <Button aria-label="Goals & friends" icon={<Settings2 size={16}/>} disabled={busy || syncing} onClick={openSettings}><span className="competition-action-label">Goals & friends</span><span className="competition-action-short">Goals</span></Button>
-      </div>
-    </div>
-
-    {you && <section className="competition-hero" aria-label="Your weekly progress">
+  const view = competition.view ?? defaultView
+  const participantNames = competition.participants.map(person => person.username)
+  const sections: Record<CompetitionView['sections'][number], ReactNode> = {
+    summary: you && <section className="competition-hero" aria-label="Your weekly progress">
       <div className="competition-hero-copy">
         <div className="competition-hero-label"><Trophy size={17}/> Your activity</div>
         <h2>Weekly progress</h2>
@@ -110,36 +109,42 @@ function CompetitionPanel({ token, friends, mockData, onSync, syncing, refreshVe
         <div className="competition-hero-stats">
           <div><strong>{place == null ? '—' : `#${place}`}</strong><span>Overall rank</span></div>
           <div><strong>{competition.participants.length}</strong><span>Competitors</span></div>
+          <div><strong>{you.check_ins ?? 0}</strong><span>Check-ins</span></div>
         </div>
       </div>
       <ActivityRings person={you} goals={competition}/>
       <div className="competition-hero-legend">
         {metrics.map(metric => <div key={metric.key}><i style={{ background: metric.bright }}/><span>{metric.name}</span><strong>{you[metric.key] == null ? '—' : `${Math.floor(progress(you[metric.key], competition[metric.goal]))}%`}</strong></div>)}
       </div>
-    </section>}
-
-    <div className="competition-section-heading">
-      <h2>Your goals</h2>
-      <Button type="text" icon={<ArrowUpRight size={15}/>} disabled={busy || syncing} onClick={openSettings}>Edit targets</Button>
-    </div>
-    <div className="competition-goals">
-      {metrics.map(metric => {
-        const value = you?.[metric.key] ?? null
-        const percent = progress(value, competition[metric.goal])
-        const Icon = metric.icon
-        return <button type="button" key={metric.key} className="competition-goal" aria-pressed={selected === metric.key}
-          style={{ '--metric-color': metric.color } as CSSProperties} onClick={() => setSelected(metric.key)}>
-          <div className="competition-goal-top"><span>{metric.name}</span><Icon size={17}/></div>
-          <GoalRing percent={percent} color={metric.color}>
-            {percent >= 100 ? <Check size={21}/> : <strong>{value == null ? '—' : `${Math.floor(percent)}%`}</strong>}
-          </GoalRing>
-          <div className="competition-goal-value">{value == null ? '—' : number.format(value)} <span>{metric.unit}</span></div>
-          <div className="competition-goal-target">Goal {number.format(competition[metric.goal])} {metric.unit}</div>
-        </button>
-      })}
-    </div>
-
-    <section className="competition-board" aria-label="Competition leaderboard">
+    </section>,
+    competitors: <CompetitorCards participants={competition.participants} goals={competition} onOpen={setCompetitor} onAdd={openSettings}/>,
+    feed: <WorkoutFeed token={token} username={username} refreshVersion={(refreshVersion ?? 0) + feedVersion}
+      only={view.feed_scope === 'competitors' ? participantNames : undefined}/>,
+    highlights: <Highlights participants={competition.participants} goals={competition} selected={selected}/>,
+    goals: <>
+      <div className="competition-section-heading">
+        <h2>Your goals</h2>
+        <Button type="text" icon={<ArrowUpRight size={15}/>} disabled={busy || syncing} onClick={openSettings}>Edit targets</Button>
+      </div>
+      <div className="competition-goals">
+        {metrics.map(metric => {
+          const value = you?.[metric.key] ?? null
+          const percent = progress(value, competition[metric.goal])
+          const Icon = metric.icon
+          return <button type="button" key={metric.key} className="competition-goal" aria-pressed={selected === metric.key}
+            style={{ '--metric-color': metric.color } as CSSProperties} onClick={() => setSelected(metric.key)}>
+            <div className="competition-goal-top"><span>{metric.name}</span><Icon size={17}/></div>
+            <GoalRing percent={percent} color={metric.color}>
+              {percent >= 100 ? <Check size={21}/> : <strong>{value == null ? '—' : `${Math.floor(percent)}%`}</strong>}
+            </GoalRing>
+            <div className="competition-goal-value">{value == null ? '—' : number.format(value)} <span>{metric.unit}</span></div>
+            <div className="competition-goal-target">Goal {number.format(competition[metric.goal])} {metric.unit}</div>
+          </button>
+        })}
+      </div>
+    </>,
+    daily: <DailyPace key={selected} participants={competition.participants} goals={competition} selected={selected} onOpen={setCompetitor}/>,
+    leaderboard: <section className="competition-board" aria-label="Competition leaderboard">
       <div className="competition-board-heading">
         <div><h2>Leaderboard</h2><p>{activeMetric ? activeMetric.label : 'Balanced progress across all five goals'}</p></div>
         <Button icon={<UserRoundPlus size={16}/>} disabled={busy || syncing} onClick={openSettings}>Choose competitors</Button>
@@ -149,7 +154,8 @@ function CompetitionPanel({ token, friends, mockData, onSync, syncing, refreshVe
           aria-pressed={selected === metric.key} onClick={() => setSelected(metric.key as MetricKey | 'overall')}>{metric.name}</button>)}
       </div>
       <div className="competition-board-columns"><span>Rank / competitor</span><span>{activeMetric ? activeMetric.label : 'Goal score'}</span></div>
-      {ranked.map(({ person, value }) => <div className={`competition-row ${person.is_you ? 'competition-row-you' : ''}`} key={person.username}>
+      {ranked.map(({ person, value }) => <button type="button" className={`competition-row ${person.is_you ? 'competition-row-you' : ''}`} key={person.username}
+        title={`View ${person.is_you ? 'your' : `${person.username}'s`} week`} onClick={() => setCompetitor(person.username)}>
         <span className="competition-rank">{value == null ? '–' : ranked.findIndex(item => item.value === value) + 1}</span>
         <ActivityRings person={person} goals={competition} small/>
         <div className="competition-person">
@@ -162,13 +168,34 @@ function CompetitionPanel({ token, friends, mockData, onSync, syncing, refreshVe
             <i style={{ width: `${activeMetric ? progress(value, competition[activeMetric.goal]) : value}%` }}/>
           </div>}
         </div>
-      </div>)}
+        <ChevronRight className="competition-row-open" size={15} aria-hidden="true"/>
+      </button>)}
       {competition.participants.length === 1 && <div className="competition-invite"><p>Ready for some friendly competition?</p><Button type="primary" icon={<UserRoundPlus size={16}/>} disabled={busy || syncing} onClick={openSettings}>Add friends</Button></div>}
       {!activeMetric && <p className="competition-scoring-note">Each goal contributes up to 20 points. Missing or unshared metrics contribute zero.</p>}
-    </section>
+    </section>,
+  }
+
+  return <section className="competition-screen" aria-label="Competition dashboard">
+    {error && !settingsOpen && !customizeOpen && <StatusMessage kind="error">{error}</StatusMessage>}
+    <div className="competition-toolbar">
+      <div className="competition-period"><span className="competition-live-dot"/> Last 7 days {mockData && <span>· Sample data</span>} <span>·</span> {dateLabel(competition.start)} – {dateLabel(competition.end)}</div>
+      <div className="competition-actions">
+        <WorkoutCheckIn token={token} refreshVersion={refreshVersion} onPosted={() => { setFeedVersion(value => value + 1); void load() }}/>
+        <Button className="competition-refresh" icon={<RefreshCw size={16}/>} aria-label={onSync ? 'Sync competition week' : 'Refresh competition'} disabled={busy || syncing} loading={syncing}
+          onClick={() => onSync ? onSync() : load()}><span className="competition-action-label">{onSync ? 'Sync week' : 'Refresh'}</span></Button>
+        <Button aria-label="Goals & friends" icon={<Settings2 size={16}/>} disabled={busy || syncing} onClick={openSettings}><span className="competition-action-label">Goals & friends</span><span className="competition-action-short">Goals</span></Button>
+        <Button aria-label="Customize competition" icon={<SlidersHorizontal size={16}/>} disabled={busy || syncing} onClick={() => setCustomizeOpen(true)}><span className="competition-action-label">Customize</span></Button>
+      </div>
+    </div>
+
+    {view.sections.map(key => <div className="competition-section" key={key} data-section={key}>{sections[key]}</div>)}
+    {view.sections.length === 0 && <div className="competition-invite competition-empty-view">
+      <p>All competition sections are hidden.</p>
+      <Button icon={<SlidersHorizontal size={16}/>} onClick={() => setCustomizeOpen(true)}>Customize view</Button>
+    </div>}
 
     <Modal className="workspace-modal" title="Goals & friends" open={settingsOpen} onCancel={() => setSettingsOpen(false)}
-      onOk={() => draft && load(draft)} okText="Save competition" confirmLoading={busy} destroyOnHidden>
+      onOk={async () => { if (draft && await load(draft)) setSettingsOpen(false) }} okText="Save competition" confirmLoading={busy} destroyOnHidden>
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
       {draft && <div className="competition-settings">
         <label htmlFor="competition-friends">Friends in your competition</label>
@@ -193,6 +220,10 @@ function CompetitionPanel({ token, friends, mockData, onSync, syncing, refreshVe
         </Checkbox>
       </div>}
     </Modal>
+    <CompetitorDetail token={token} username={competitor} participants={competition.participants} goals={competition}
+      since={competition.start} onClose={() => setCompetitor(null)}/>
+    <CompetitionCustomize open={customizeOpen} view={view} saving={busy} onCancel={() => setCustomizeOpen(false)}
+      onSave={async next => { if (await load({ ...preferencesOf(competition), view: next })) setCustomizeOpen(false) }}/>
   </section>
 }
 

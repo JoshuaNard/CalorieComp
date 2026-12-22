@@ -23,7 +23,8 @@ type Props = { token: string; onSignOut: () => void }
 type Requests = { incoming: FriendRequest[]; outgoing: FriendRequest[] }
 
 function WorkspacePage({ token, onSignOut }: Props) {
-  const [section, setSection] = useState('overview')
+  // Workout reminder links open the competition tab, where the check-in camera lives.
+  const [section, setSection] = useState(() => new URLSearchParams(window.location.search).has('checkin') ? 'competition' : 'overview')
   const [modal, setModal] = useState<'friends' | 'profile' | null>(null)
   const [friendBusy, setFriendBusy] = useState(false)
   const [friendMessage, setFriendMessage] = useState('')
@@ -37,7 +38,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const [mockData, setMockData] = useState(false)
   const [friends, setFriends] = useState<FriendSummary[]>([])
   const [requests, setRequests] = useState<Requests>({ incoming: [], outgoing: [] })
-  const [dashboardSections, setDashboardSections] = useState(['competition', 'health'])
+  const [dashboardSections, setDashboardSections] = useState(['health'])
   const mergeRecords = useCallback((incoming: HealthRecord[]) => setRecords(current => {
     const merged = new Map(current.map(record => [record.type + record.date, record]))
     incoming.forEach(record => merged.set(record.type + record.date, record))
@@ -225,7 +226,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       </div>
       {message && <StatusMessage kind="success">{message}</StatusMessage>}
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      {(section === 'competition' || dashboardSections.includes('competition')) && <CompetitionPanel token={token} friends={friends} mockData={mockData} syncing={busy}
+      {section === 'competition' && <CompetitionPanel token={token} username={account.username} friends={friends} mockData={mockData} syncing={busy}
         refreshVersion={competitionRefresh}
         onSync={connected ? () => loadHealth(healthPeriodRange(today, { days: 7, page: 0 })) : undefined}/>}
       {section === 'overview' && <MetricDashboard token={token} records={records} date={date} today={today} onRecords={mergeRecords} onSections={setDashboardSections} onDateChange={setDate}/>}

@@ -7,7 +7,7 @@ from rest_framework.response import Response
 
 from .competition import GOAL_LIMITS, METRICS, metric_value, workspace_access_error
 from .models import CompetitionPreferences, HealthRecord, WorkoutCheckIn
-from .checkins import checkin_data
+from .checkins import checkin_data, synced_results
 from .friendships import accepted_friends
 from .workouts import workout_key, workout_results, workout_start
 
@@ -17,29 +17,8 @@ def checkin_posts(user_ids, start, result_sharing_ids):
         user_id__in=user_ids, posted_at__date__gte=start, posted_at__isnull=False,
     ).select_related("user").defer("front_photo", "rear_photo").order_by("-posted_at")[:50])
     linked = {(item.user_id, item.provider_key) for item in records if item.provider_key}
-    allowed = {
-        (item.user_id, item.provider_key)
-        for item in records if item.provider_key and (item.share_results or item.user_id in result_sharing_ids)
-    }
-    results = {}
-    if allowed:
-        visible = [item for item in records if (item.user_id, item.provider_key) in allowed]
-        earliest = min(item.started_at.date() for item in visible) - timedelta(days=1)
-        latest = max(item.started_at.date() for item in visible) + timedelta(days=1)
-        workouts = HealthRecord.objects.filter(
-            user_id__in={user_id for user_id, _ in allowed}, data_type="exercise",
-            recorded_on__range=(earliest, latest),
-        )
-        for record in workouts:
-            sessions = record.value.get("sessions") if isinstance(record.value, dict) else None
-            if not isinstance(sessions, list):
-                continue
-            for session in sessions:
-                if not isinstance(session, dict):
-                    continue
-                key = (record.user_id, workout_key(workout_start(session)))
-                if key in allowed:
-                    results[key] = workout_results(session)
+    shared = [item for item in records if item.share_results or item.user_id in result_sharing_ids]
+    results = synced_results(shared)
     posts = [
         checkin_data(
             item,

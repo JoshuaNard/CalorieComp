@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { localHealthDate } from '@/features/workspace/components/DailyHealth/DailyHealth'
 import WorkspacePage from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
@@ -18,9 +18,10 @@ describe('WorkspacePage', () => {
   it('loads the current account, provider state, and accepted friends', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input)
-      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['competition', 'health'], catalog: [] })
+      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['health'], catalog: [] })
       if (path.endsWith('/check-ins/')) return response({ pending: [] })
       if (path.endsWith('/competition/')) return response(competition)
+      if (path.endsWith('/friends/activity/')) return response({ share_activity: false, friends: [], workouts: [], check_ins: [] })
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
       if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
       if (path.includes('/health-data/?')) {
@@ -35,16 +36,21 @@ describe('WorkspacePage', () => {
     expect(screen.queryByText('maya')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /sync today/i })).toBeInTheDocument()
     expect(await screen.findByText('3,000')).toBeInTheDocument()
+    // The overview is personal health only; competition content lives on its own tab.
+    expect(screen.getByRole('heading', { name: 'Health overview' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Leaderboard' })).not.toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/competition/', expect.anything())
+    fireEvent.click(screen.getByRole('tab', { name: 'Competition' }))
     expect(await screen.findByRole('heading', { name: 'Leaderboard' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Your goals' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /^Steps$/ }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Competition' }))
-    expect(screen.getByRole('heading', { name: 'Leaderboard' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Steps$/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('heading', { name: 'Daily pace' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Workout feed' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Health overview' })).not.toBeInTheDocument()
+    const leaderboard = within(screen.getByRole('group', { name: 'Leaderboard metric' }))
+    fireEvent.click(leaderboard.getByRole('button', { name: /^Steps$/ }))
+    expect(leaderboard.getByRole('button', { name: /^Steps$/ })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
     expect(screen.getByRole('heading', { name: 'Health overview' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Steps$/ })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByText('Trends', { exact: true }))
     expect(screen.getByRole('button', { name: /sync last 7 days/i })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Steps trend' })).toBeInTheDocument()
@@ -55,7 +61,7 @@ describe('WorkspacePage', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input)
       if (path.endsWith('/friends/activity/')) return response({ share_activity: false, friends: [{ username: 'maya', sharing: false }], workouts: [] })
-      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['competition', 'health'], catalog: [] })
+      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['health'], catalog: [] })
       if (path.endsWith('/check-ins/')) return response({ pending: [] })
       if (path.endsWith('/competition/')) return response(competition)
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
@@ -78,7 +84,7 @@ describe('WorkspacePage', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input)
       calls.push(path)
-      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['competition', 'health'], catalog: [] })
+      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['health'], catalog: [] })
       if (path.endsWith('/check-ins/')) return response({ pending: [] })
       if (path.endsWith('/competition/')) return response(competition)
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
@@ -97,7 +103,7 @@ describe('WorkspacePage', () => {
       const syncIndex = calls.indexOf('/api/providers/google-health/sync/')
       expect(syncIndex).toBeGreaterThanOrEqual(0)
       expect(calls.findIndex(path => path.includes('/api/health-data/?'))).toBeGreaterThan(syncIndex)
-      await waitFor(() => expect(calls.filter(path => path === '/api/competition/')).toHaveLength(2))
+      expect(calls).not.toContain('/api/competition/')
     } finally {
       window.history.replaceState({}, '', '/')
     }
@@ -126,7 +132,7 @@ describe('WorkspacePage', () => {
         ? { username: 'jordan', email: 'j@example.com', needs_username: false }
         : { username: 'google-123456abcdef', email: 'j@example.com', needs_username: true })
       if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
-      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['competition', 'health'], catalog: [] })
+      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['health'], catalog: [] })
       if (path.endsWith('/check-ins/')) return response({ pending: [] })
       if (path.endsWith('/competition/')) return response(competition)
       if (path.includes('/health-data/?')) return response({ results: [] })
@@ -139,7 +145,7 @@ describe('WorkspacePage', () => {
     expect(screen.queryByRole('heading', { name: 'Leaderboard' })).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'jordan' } })
     fireEvent.click(screen.getByRole('button', { name: 'Complete setup' }))
-    expect(await screen.findByRole('heading', { name: 'Leaderboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Health overview' })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/me/', expect.objectContaining({ method: 'PATCH' }))
   }, 10000)
 

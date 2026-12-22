@@ -118,6 +118,52 @@ class CheckInTests(TestCase):
         self.assertIsNone(data["check_ins"][0]["results"])
         self.assertFalse(data["check_ins"][0]["results_shared"])
 
+    @patch("health.checkins.notify_checkin")
+    def test_upload_carries_entered_workout_details_and_caption(self, notify):
+        checkin = WorkoutCheckIn.objects.create(user=self.user, started_at=timezone.now())
+        detail = reverse("check-in-detail", args=[checkin.pk])
+        invalid = self.client.post(detail, {"front": photo("f.jpg"), "rear": photo("r.jpg"), "minutes": "9999"}, format="multipart")
+        self.assertEqual(invalid.status_code, 400)
+        response = self.client.post(detail, {
+            "front": photo("f.jpg"), "rear": photo("r.jpg"), "exercise_type": "STRENGTH_TRAINING",
+            "minutes": "45", "calories": "320", "distance": "", "caption": "  Leg day  ",
+        }, format="multipart")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["results"], {"minutes": 45, "calories": 320, "distance": None})
+        self.assertEqual(response.json()["results_source"], "manual")
+        self.client.force_authenticate(self.friend)
+        post = self.client.get(reverse("friend-activity")).json()["check_ins"][0]
+        self.assertEqual(post["caption"], "Leg day")
+        self.assertEqual(post["type"], "STRENGTH_TRAINING")
+        self.assertEqual(post["results"]["calories"], 320)
+
+    @patch("health.checkins.notify_checkin")
+    def test_attach_recent_synced_workout_when_posting(self, notify):
+        started = timezone.now() - timedelta(hours=1)
+        session = {
+            "exerciseType": "BIKING", "interval": {"startTime": started.isoformat()}, "activeDuration": "3600s",
+            "metricsSummary": {"caloriesKcal": 500, "distanceMillimeters": 20000000},
+        }
+        HealthRecord.objects.create(user=self.user, recorded_on=timezone.localdate(started), data_type="exercise",
+                                    value={"sessions": [session]})
+        checkin = WorkoutCheckIn.objects.create(user=self.user, started_at=timezone.now())
+        recent = self.client.get(reverse("check-ins")).json()["recent_workouts"]
+        self.assertEqual(len(recent), 1)
+        self.assertEqual(recent[0]["type"], "BIKING")
+        detail = reverse("check-in-detail", args=[checkin.pk])
+        bad = self.client.post(detail, {"front": photo("f.jpg"), "rear": photo("r.jpg"), "workout_key": "nope"}, format="multipart")
+        self.assertEqual(bad.status_code, 400)
+        response = self.client.post(detail, {
+            "front": photo("f.jpg"), "rear": photo("r.jpg"), "workout_key": recent[0]["key"], "minutes": "10",
+        }, format="multipart")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["linked_workout"])
+        self.assertEqual(data["type"], "BIKING")
+        self.assertEqual(data["results_source"], "synced")
+        self.assertEqual(data["results"], {"minutes": 60, "calories": 500, "distance": 20})
+        self.assertEqual(self.client.get(reverse("check-ins")).json()["recent_workouts"], [])
+
     @override_settings(DEBUG=True, WEB_PUSH_SUBJECT="mailto:notifications@example.com")
     @patch("health.workout_push.webpush")
     def test_push_subscription_and_notification_payload(self, webpush):

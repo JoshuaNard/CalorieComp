@@ -28,7 +28,8 @@ for category, scope, method, types in [
         CATALOG[metric] = {"id": metric, "category": category, "scope": f"https://www.googleapis.com/auth/googlehealth.{scope}.readonly", "method": method}
 
 DEFAULT_WIDGETS = [{"type": metric, "field": ""} for metric in ("steps", "active-energy-burned", "daily-resting-heart-rate", "daily-heart-rate-variability", "active-zone-minutes", "daily-oxygen-saturation")]
-SECTIONS = ["competition", "health"]
+# Competition now lives only on its own tab, so the overview offers health sections only.
+SECTIONS = ["health"]
 
 
 @api_view(["GET", "PUT"])
@@ -49,7 +50,7 @@ def dashboard_preferences(request):
     scopes = connection.granted_scopes if connection else []
     return Response({
         "widgets": preferences.widgets if preferences else DEFAULT_WIDGETS,
-        "sections": preferences.sections if preferences else SECTIONS,
+        "sections": [section for section in preferences.sections if section in SECTIONS] if preferences else SECTIONS,
         "catalog": [{**metric, "available": metric["scope"] in scopes} for metric in CATALOG.values()],
     })
 

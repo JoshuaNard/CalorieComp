@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from ..models import CompetitionPreferences, Friendship, GoogleAccount, GoogleHealthConnection, HealthRecord
+from ..models import CompetitionPreferences, Friendship, GoogleAccount, GoogleHealthConnection, HealthRecord, WorkoutCheckIn
 
 
 class CompetitionTests(TestCase):
@@ -73,6 +73,29 @@ class CompetitionTests(TestCase):
         self.assertEqual(person["distance"], 3.5)
         self.assertEqual(result["workout_goal"], 200)
         self.assertTrue(result["share_extended_progress"])
+
+    def test_daily_breakdown_checkin_counts_and_saved_view(self):
+        today = timezone.localdate()
+        HealthRecord.objects.create(user=self.user, recorded_on=today, data_type="steps", value={"countSum": "4200"})
+        WorkoutCheckIn.objects.create(user=self.user, started_at=timezone.now(), posted_at=timezone.now())
+        WorkoutCheckIn.objects.create(user=self.user, started_at=timezone.now())
+        result = self.client.get(self.url).json()
+        you = result["participants"][0]
+        self.assertEqual(len(you["days"]), 7)
+        self.assertEqual(you["days"][-1]["steps"], 4200)
+        self.assertIsNone(you["days"][0]["steps"])
+        self.assertEqual(you["check_ins"], 1)
+        self.assertEqual(result["view"]["metric"], "overall")
+
+        view = {"sections": ["feed", "leaderboard"], "feed_scope": "competitors", "metric": "steps"}
+        bad = self.client.put(self.url, {**self.preferences, "view": {**view, "sections": ["nope"]}}, format="json")
+        self.assertEqual(bad.status_code, 400)
+        saved = self.client.put(self.url, {**self.preferences, "view": view}, format="json")
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.json()["view"], view)
+        # Saving goals without a layout keeps the saved layout.
+        self.client.put(self.url, self.preferences, format="json")
+        self.assertEqual(self.client.get(self.url).json()["view"], view)
 
     def test_reject_unaccepted_friends_and_invalid_goal(self):
         self.assertEqual(self.client.put(self.url, {**self.preferences, "friends": ["maya"]}, format="json").status_code, 400)
