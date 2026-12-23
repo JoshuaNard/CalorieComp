@@ -147,3 +147,49 @@
   .daily-sleep-orbit strong { font-size: 19px; }
   .daily-sleep-chart { padding-inline: 9px; column-gap: 5px; }
 }
+
+@media (max-width: 600px) {
+  .daily-health { gap: 8px; }
+  .daily-date, .daily-date-controls, .daily-quick-stats { gap: 5px; }
+  .daily-date h2 { font-size: 18px; }
+  .daily-date small { font-size: 11px; }
+  .daily-date-controls .ant-btn { width: 34px; height: 34px; padding: 0; }
+  .daily-date input { font-size: 12px; min-height: 32px; }
+  .daily-quick-stats > span { padding: 5px 8px; font-size: 12px; }
+  .daily-card h3 { font-size: 15px; gap: 6px; }
+  .daily-metric-icon { width: 26px; height: 26px; border-radius: 8px; }
+  .daily-metric-icon svg { width: 15px; height: 15px; }
+  .daily-calories { grid-template-columns: 104px minmax(0, 1fr); padding: 9px; gap: 9px; margin-top: 9px; }
+  .daily-ring { width: 104px; padding: 9px; margin: 0; }
+  .daily-ring-center strong { font-size: 18px; }
+  .daily-ring-center span { font-size: 10px; }
+  .daily-calorie-details { font-size: 12px; min-width: 0; }
+  .daily-legend { gap: 4px; }
+  .daily-legend div { padding: 4px 5px; gap: 4px; }
+  .daily-legend i { width: 7px; height: 7px; margin-right: 4px; }
+  .daily-legend dd { white-space: normal; text-align: right; }
+  .daily-goal { gap: 5px; }
+  .daily-goal .ant-input-number { width: 68px; }
+  .daily-sleep-header { margin-bottom: 8px; }
+  .daily-sleep-hero { min-height: 88px; padding: 9px 11px; gap: 8px; border-radius: 12px; }
+  .daily-sleep-duration { gap: 3px; }
+  .daily-sleep-duration strong { font-size: 27px; }
+  .daily-sleep-duration span { font-size: 11px; }
+  .daily-sleep-orbit { flex-basis: 72px; height: 72px; padding: 4px; }
+  .daily-sleep-orbit strong { font-size: 17px; }
+  .daily-sleep-orbit span { font-size: 8px; }
+  .daily-sleep-highlights { gap: 5px; margin: 7px 0 8px; }
+  .daily-sleep-highlights > div, .daily-stage-totals > div { padding: 6px; }
+  .daily-sleep-highlights dd { font-size: 14px; }
+  .daily-plot-heading { padding: 8px 9px 0; }
+  .daily-sleep-chart { padding: 9px 9px 7px; }
+  .daily-stage-detail { padding: 7px 9px; min-height: 35px; font-size: 11px; }
+  .daily-stage-totals { gap: 5px; margin-top: 7px; }
+  .daily-stage-totals dd:first-of-type { font-size: 16px; }
+}
+@media (max-width: 350px) {
+  .daily-calories { grid-template-columns: 86px minmax(0, 1fr); gap: 6px; padding: 7px; }
+  .daily-ring { width: 86px; padding: 7px; }
+  .daily-ring-center strong { font-size: 16px; }
+  .daily-ring-center span { font-size: 9px; }
+}

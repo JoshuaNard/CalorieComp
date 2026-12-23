@@ -19,13 +19,16 @@
   gap: 24px;
 }
 
+.workspace-dashboard-single { grid-template-columns: minmax(0, 1fr); }
+
 .workspace-health,
 .workspace-sidebar { min-width: 0; }
 
-.workspace-sample-data {
-  margin: -10px 0 18px;
-  color: var(--muted-foreground);
-  font-size: 13px;
+.workspace-health-section { margin-top: 32px; }
+.workspace-health-section h2#workspace-health-title {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -.4px;
 }
 
 .privacy-note {
@@ -55,3 +58,23 @@
 }
 
 .workspace-overview-heading h1 { margin: 0; }
+
+.friends-social-modal .ant-modal-body { max-height: min(72vh, 760px); overflow-y: auto; }
+
+@media (max-width: 600px) {
+  .workspace-content { width: calc(100% - 20px); padding: 12px 0 28px; }
+  .workspace-content h1 { font-size: 24px; }
+  .workspace-content > .ant-tabs .ant-tabs-nav { margin-bottom: 9px; }
+  .workspace-content > .ant-tabs .ant-tabs-tab { padding: 7px 0 9px; font-size: 13px; }
+  .workspace-content > .ant-tabs .ant-tabs-tab + .ant-tabs-tab { margin-left: 20px; }
+  .workspace-overview-heading { margin-bottom: 10px; gap: 8px; }
+  .workspace-health-section { margin-top: 24px; }
+  .workspace-health-section h2#workspace-health-title { font-size: 20px; }
+  .workspace-dashboard { gap: 10px; }
+  .privacy-note { font-size: 11px; margin-top: 10px; }
+  .workspace-modal.ant-modal { top: 12px; padding-bottom: 12px; }
+  .workspace-modal .ant-modal-container { padding: 14px; border-radius: 18px; }
+  .workspace-modal .ant-modal-header { margin-bottom: 8px; }
+  .workspace-modal .ant-modal-body { max-height: calc(100dvh - 146px); overflow-y: auto; scrollbar-width: thin; }
+  .friends-social-modal .ant-modal-body { max-height: calc(100dvh - 90px); }
+}

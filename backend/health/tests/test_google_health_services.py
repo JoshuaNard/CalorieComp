@@ -121,6 +121,25 @@ class GoogleHealthServiceTests(TestCase):
         self.assertEqual(HealthRecord.objects.get(user=user, data_type="steps").value["countSum"], "321")
         self.assertEqual(HealthRecord.objects.get(user=user, data_type="sleep").recorded_on, date(2026, 1, 4))
 
+    @override_settings(GOOGLE_HEALTH_DATA_TYPES=["exercise"])
+    @patch("health.services.requests.get")
+    @patch("health.services.authorized_credentials")
+    def test_sync_workouts_uses_civil_start_and_records_empty_days(self, credentials, get):
+        user = User.objects.create_user(username="runner")
+        GoogleHealthConnection.objects.create(user=user, health_user_id="health-id", access_token_encrypted=encrypt_token("access"))
+        credentials.return_value = SimpleNamespace(token="access")
+        response = Mock()
+        response.json.return_value = {"dataPoints": [{"exercise": {
+            "interval": {"startTime": "2026-01-02T01:00:00Z", "startUtcOffset": "-18000s"},
+            "activeDuration": "1800s",
+        }}]}
+        get.return_value = response
+        self.assertEqual(sync_daily_health(user, date(2026, 1, 1), date(2026, 1, 2)), 2)
+        self.assertIn("dataTypes/exercise/dataPoints:reconcile", get.call_args.args[0])
+        self.assertIn("exercise.interval.civil_start_time", get.call_args.kwargs["params"]["filter"])
+        self.assertEqual(HealthRecord.objects.get(user=user, data_type="exercise", recorded_on=date(2026, 1, 1)).value["sessions"][0]["activeDuration"], "1800s")
+        self.assertEqual(HealthRecord.objects.get(user=user, data_type="exercise", recorded_on=date(2026, 1, 2)).value["sessions"], [])
+
     @patch("health.services.requests.get")
     def test_sleep_stage_heart_rate_uses_only_samples_inside_each_period(self, get):
         from ..services import _sleep_stage_heart_rate

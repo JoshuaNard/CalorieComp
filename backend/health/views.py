@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.http import JsonResponse
 from django.shortcuts import redirect
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.http import require_GET
@@ -110,12 +110,6 @@ def api_logout(request):
     return Response(status=204)
 
 
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
-def current_user(request):
-    return Response({"username": request.user.username, "email": request.user.email})
-
-
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
@@ -214,10 +208,23 @@ def _complete_google_sign_in(request, flow, code, state):
         with transaction.atomic():
             account = GoogleAccount.objects.select_related("user").filter(subject=claims["sub"]).first()
             if account is None:
-                user = get_user_model().objects.create_user(
-                    username=f"google-{secrets.token_hex(6)}", email=claims.get("email", ""),
-                )
-                account = GoogleAccount.objects.create(subject=claims["sub"], user=user)
+                owners = list(GoogleHealthConnection.objects.filter(
+                    health_user_id=identity["healthUserId"]
+                ).select_related("user")[:2])
+                if len(owners) > 1:
+                    return failed("account_conflict")
+                if owners:
+                    user = owners[0].user
+                    if not user.is_active:
+                        return failed("account_disabled")
+                    if GoogleAccount.objects.filter(user=user).exists():
+                        return failed("account_conflict")
+                    account = GoogleAccount.objects.create(subject=claims["sub"], user=user)
+                else:
+                    user = get_user_model().objects.create_user(
+                        username=f"google-{secrets.token_hex(6)}", email=claims.get("email", ""),
+                    )
+                    account = GoogleAccount.objects.create(subject=claims["sub"], user=user, needs_username=True)
             if not account.user.is_active:
                 return failed("account_disabled")
             save_connection(account.user, credentials, identity)
@@ -244,7 +251,7 @@ def google_health_connect(request):
         state_hash=hashlib.sha256(state.encode()).hexdigest(),
         expires_at=timezone.now() + timedelta(minutes=10),
     )
-    return Response({"authorization_url": build_authorization_url(state)})
+    return Response({"authorization_url": build_authorization_url(state, sign_in=True)})
 
 
 @api_view(["GET"])
@@ -260,23 +267,54 @@ def google_health_callback(request):
         return _complete_google_sign_in(request, flow, code, state)
 
     provider_error = request.query_params.get("error")
-    if provider_error:
-        return Response({"error": "Google authorization was not completed"}, status=400)
-    if not code or not state:
+    if not state or not (code or provider_error):
         return Response({"error": "code and state are required"}, status=400)
     state_hash = hashlib.sha256(state.encode()).hexdigest()
+    with transaction.atomic():
+        try:
+            oauth_state = OAuthState.objects.select_for_update().select_related("user").get(
+                state_hash=state_hash,
+                expires_at__gt=timezone.now(),
+            )
+        except OAuthState.DoesNotExist:
+            return Response({"error": "OAuth state is invalid or expired"}, status=400)
+        user = oauth_state.user
+        oauth_state.delete()
+
+    app_url = settings.WEB_APP_URL.rstrip("/")
+    if provider_error:
+        return redirect(f"{app_url}?google_health=denied")
+    if not user.is_active:
+        return redirect(f"{app_url}?google_health=failed")
     try:
-        oauth_state = OAuthState.objects.select_related("user").get(
-            state_hash=state_hash,
-            expires_at__gt=timezone.now(),
-        )
-    except OAuthState.DoesNotExist:
-        return Response({"error": "OAuth state is invalid or expired"}, status=400)
-    oauth_state.delete()
-    credentials = exchange_authorization_code(code, state)
-    identity = identity_for_access_token(credentials.token)
-    connection = save_connection(oauth_state.user, credentials, identity)
-    return redirect(f"{settings.WEB_APP_URL.rstrip('/')}?google_health=connected")
+        credentials = exchange_authorization_code(code, state, sign_in=True)
+        claims = google_sign_in_identity(credentials)
+        identity = identity_for_access_token(credentials.token)
+        with transaction.atomic():
+            account = GoogleAccount.objects.filter(Q(subject=claims["sub"]) | Q(user=user)).first()
+            if account and (account.user_id != user.pk or account.subject != claims["sub"]):
+                return redirect(f"{app_url}?google_health=account_conflict")
+            save_connection(user, credentials, identity)
+            if account is None:
+                GoogleAccount.objects.create(subject=claims["sub"], user=user)
+    except IntegrityError:
+        return redirect(f"{app_url}?google_health=account_conflict")
+    except GoogleScopeDenied:
+        return redirect(f"{app_url}?google_health=scope_denied")
+    except HTTPError as exc:
+        response = exc.response
+        if response is not None:
+            try:
+                if any(item.get("reason") == "ACCOUNT_NOT_LINKED" for item in response.json().get("error", {}).get("details", [])):
+                    return redirect(f"{app_url}?google_health=health_profile")
+            except (AttributeError, TypeError, ValueError):
+                pass
+        logger.warning("Google Health link failed (%s)", type(exc).__name__)
+        return redirect(f"{app_url}?google_health=failed")
+    except (ValueError, RequestException) as exc:
+        logger.warning("Google Health link failed (%s)", type(exc).__name__)
+        return redirect(f"{app_url}?google_health=failed")
+    return redirect(f"{app_url}?google_health=connected")
 
 
 @api_view(["GET"])

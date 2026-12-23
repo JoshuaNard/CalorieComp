@@ -1,0 +1,28 @@
+.personal-profile-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0;
+}
+.personal-profile-heading .ant-avatar { background: #e2e8fc; color: #344a92; font-weight: 700; }
+.personal-profile-heading > div { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.personal-profile-heading strong { font-size: 18px; }
+.personal-profile-heading span { color: var(--muted-foreground); }
+.personal-profile-form, .personal-profile-form label { display: grid; gap: 8px; }
+.personal-profile-form { gap: 15px; padding: 8px 0; }
+.personal-profile-form label { font-size: 13px; font-weight: 600; min-width: 0; }
+.personal-profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.personal-profile-form .ant-input-number { width: 100%; }
+.personal-profile-form h3 { margin: 5px 0 -3px; font-size: 15px; }
+.personal-profile-note { margin: 0; color: var(--muted-foreground); font-size: 12px; }
+.setup-profile-card { width: min(100%, 480px); }
+
+@media (max-width: 600px) {
+  .personal-profile-heading { padding: 6px 0 10px; gap: 10px; }
+  .personal-profile-heading .ant-avatar { width: 42px; height: 42px; }
+  .personal-profile-heading strong { font-size: 16px; }
+  .personal-profile-form { gap: 10px; padding: 5px 0; }
+  .personal-profile-form label { gap: 5px; }
+  .personal-profile-grid { gap: 8px; }
+  .personal-profile-form h3 { font-size: 14px; margin: 3px 0 0; }
+}

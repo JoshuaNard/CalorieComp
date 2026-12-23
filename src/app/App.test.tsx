@@ -18,6 +18,10 @@ describe('App', () => {
       const path = String(input)
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
       if (path.endsWith('/providers/google-health/status/')) return response({ connected: false })
+      if (path.endsWith('/competition/')) return response({
+        friends: [], step_goal: 70000, calorie_goal: 3500, workout_goal: 150, sleep_goal: 49, distance_goal: 35,
+        share_progress: false, share_extended_progress: false, start: '2026-12-13', end: '2026-12-19', participants: [],
+      })
       if (path.endsWith('/friends/')) return response({ friends: [] })
       return response({ incoming: [], outgoing: [] })
     }))

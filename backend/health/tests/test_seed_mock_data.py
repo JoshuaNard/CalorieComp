@@ -16,7 +16,7 @@ class SeedMockDataTests(TestCase):
         for _ in range(2):
             call_command("seed_mock_data", stdout=StringIO())
 
-        self.assertEqual(HealthRecord.objects.count(), 1350)
+        self.assertEqual(HealthRecord.objects.count(), 1620)
         self.assertEqual(Friendship.objects.count(), 2)
         self.assertFalse(GoogleHealthConnection.objects.exists())
 
@@ -36,9 +36,9 @@ class SeedMockDataTests(TestCase):
             "end": today.isoformat(),
         }, **headers)
         records = response.json()["results"]
-        self.assertEqual(len(records), 150)
+        self.assertEqual(len(records), 180)
         self.assertEqual({record["source"] for record in records}, {"mock"})
-        self.assertEqual({record["type"] for record in records}, {"steps", "distance", "active-energy-burned", "sleep", "total-calories"})
+        self.assertEqual({record["type"] for record in records}, {"steps", "distance", "active-energy-burned", "sleep", "total-calories", "exercise"})
         for offset in range(30):
             day = (today - timedelta(days=offset)).isoformat()
             daily = {record["type"]: record["value"] for record in records if record["date"] == day}

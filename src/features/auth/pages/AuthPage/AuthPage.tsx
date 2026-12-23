@@ -21,6 +21,7 @@ const googleSignInErrors: Record<string, string> = {
   health_access: 'The Google Health API refused access. Check that the API is enabled in the OAuth project and the requested Health permissions are granted.',
   health_unavailable: 'CalorieComp could not read your profile from the Google Health API. Try again shortly.',
   account_disabled: 'Your CalorieComp account is disabled.',
+  account_conflict: 'This Google Health account is connected to more than one account or a different Google identity. Sign in using your existing CalorieComp account.',
   account_save: 'Google authorized access, but CalorieComp could not save your account connection. Please contact the site owner.',
 }
 
@@ -112,10 +113,6 @@ function AuthPage({ onAuthenticated }: Props) {
     <Brand/>
     <Card className="auth-card">
       <h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1>
-      <div className="google-sign-in">
-        <Button block type="primary" disabled={busy} loading={googleBusy} onClick={signInWithGoogle}>Sign in with Google</Button>
-        <p>Use the same account as in the Google Health app to import steps, distance, active energy, and sleep.</p>
-      </div>
       {error === GOOGLE_HEALTH_PROFILE_REQUIRED ? (
         <Alert
           className="status-message"
@@ -133,9 +130,13 @@ function AuthPage({ onAuthenticated }: Props) {
         <label>Username<Input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
         {mode === 'register' && <label>Email <span className="optional">(optional)</span><Input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>}
         <label>Password<Input type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={mode === 'register' ? 10 : undefined} value={password} onChange={e => setPassword(e.target.value)} required /></label>
-        {mode === 'register' && <span className="field-hint">Use at least 10 characters.</span>}
-        <Button className="full-width" size="large" htmlType="submit" disabled={busy || googleBusy}>{busy ? 'Please wait…' : mode === 'register' ? 'Create your account' : 'Sign in to your account'}</Button>
+        {mode === 'register' && <><span className="field-hint">Use at least 10 characters.</span><p className="auth-link-notice">Google Health linking is required after account creation.</p></>}
+        <Button className="full-width" type="primary" size="large" htmlType="submit" disabled={busy || googleBusy}>{busy ? 'Please wait…' : mode === 'register' ? 'Create your account' : 'Sign in to your account'}</Button>
       </form>
+      <div className="google-sign-in">
+        <Button block disabled={busy} loading={googleBusy} onClick={signInWithGoogle}>Sign in with Google</Button>
+        <p>You can also sign in with your Google account and complete your CalorieComp profile.</p>
+      </div>
       <div className="auth-switch">
         <span>{mode === 'register' ? 'Already have an account?' : 'New to CalorieComp?'}</span>
         <Button type="link" onClick={() => {

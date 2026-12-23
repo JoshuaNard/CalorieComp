@@ -11,6 +11,8 @@ dependencies = [
     "google-auth-oauthlib==1.2.2",
     "cryptography==44.0.0",
     "psycopg[binary]==3.2.3",
+    "pywebpush>=2.3.0",
+    "pillow>=13.0.0",
 ]
 
 [tool.uv]

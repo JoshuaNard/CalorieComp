@@ -29,3 +29,10 @@
 }
 
 .friend-row small, .empty-friends { color: var(--muted-foreground); }
+
+.friends-panel { padding: 4px 0 8px; }
+.friends-panel .friend-group { margin-top: 20px; }
+.friends-panel .friend-row { min-height: 52px; padding: 8px 0; }
+.friends-panel .friend-row .ant-avatar { background: #eef1fb; color: #495c99; font-weight: 700; flex-shrink: 0; }
+.friends-panel .friend-form { margin-top: 8px; }
+.friends-panel .friend-group h3 { margin-bottom: 8px; }

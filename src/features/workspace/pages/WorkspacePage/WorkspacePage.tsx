@@ -1,9 +1,15 @@
-import { Segmented } from 'antd'
+import { Button, Card, Modal, Segmented, Tabs } from 'antd'
+import MetricDashboard from '@/features/workspace/components/MetricDashboard/MetricDashboard'
+import CompetitionPanel from '@/features/workspace/components/CompetitionPanel/CompetitionPanel'
 import DailyHealth, { localHealthDate } from '@/features/workspace/components/DailyHealth/DailyHealth'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '@/shared/api/client'
+import Brand from '@/shared/components/Brand/Brand'
+import '@/features/auth/pages/AuthPage/AuthPage.css'
 import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
-import FriendsPanel from '@/features/workspace/components/FriendsPanel/FriendsPanel'
+import { disableWorkoutNotifications } from '@/features/workspace/components/WorkoutCheckIn/workoutNotifications'
+import ProfileModal from '@/features/workspace/components/ProfileModal/ProfileModal'
+import FriendsSocial from '@/features/workspace/components/FriendsSocial/FriendsSocial'
 import GoogleHealthCard from '@/features/workspace/components/GoogleHealthCard/GoogleHealthCard'
 import { HEALTH_HISTORY_DAYS, healthPeriodRange, shiftHealthDate } from '@/features/workspace/components/HealthRecords/healthPeriod'
 import type { HealthDateRange, HealthPeriod } from '@/features/workspace/components/HealthRecords/healthPeriod'
@@ -17,6 +23,12 @@ type Props = { token: string; onSignOut: () => void }
 type Requests = { incoming: FriendRequest[]; outgoing: FriendRequest[] }
 
 function WorkspacePage({ token, onSignOut }: Props) {
+  // Workout reminder links open the competition tab, where the check-in camera lives.
+  const [section, setSection] = useState(() => new URLSearchParams(window.location.search).has('checkin') ? 'competition' : 'overview')
+  const [modal, setModal] = useState<'friends' | 'profile' | null>(null)
+  const [friendBusy, setFriendBusy] = useState(false)
+  const [friendMessage, setFriendMessage] = useState('')
+  const [friendError, setFriendError] = useState('')
   const [today] = useState(() => localHealthDate(new Date()))
   const [date, setDate] = useState(today)
   const [view, setView] = useState<'Day' | 'Trends'>('Day')
@@ -26,10 +38,17 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const [mockData, setMockData] = useState(false)
   const [friends, setFriends] = useState<FriendSummary[]>([])
   const [requests, setRequests] = useState<Requests>({ incoming: [], outgoing: [] })
+  const [dashboardSections, setDashboardSections] = useState(['health'])
+  const mergeRecords = useCallback((incoming: HealthRecord[]) => setRecords(current => {
+    const merged = new Map(current.map(record => [record.type + record.date, record]))
+    incoming.forEach(record => merged.set(record.type + record.date, record))
+    return Array.from(merged.values())
+  }), [])
   const [records, setRecords] = useState<HealthRecord[]>([])
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [competitionRefresh, setCompetitionRefresh] = useState(0)
   const importOnLoad = useRef(new URLSearchParams(window.location.search).get('google_health') === 'connected')
 
   const refreshFriends = useCallback(async () => {
@@ -55,6 +74,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       const start = shiftHealthDate(today, 1 - HEALTH_HISTORY_DAYS)
       const result = await apiRequest<{ results: HealthRecord[] }>(`/health-data/?start=${start}&end=${today}`, token)
       setRecords(result.results)
+      if (range) setCompetitionRefresh(current => current + 1)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not sync health data.')
     } finally {
@@ -65,6 +85,15 @@ function WorkspacePage({ token, onSignOut }: Props) {
   useEffect(() => {
     const callbackStatus = new URLSearchParams(window.location.search).get('google_health')
     if (callbackStatus) window.history.replaceState({}, '', window.location.pathname)
+    if (callbackStatus && callbackStatus !== 'connected') {
+      const linkErrors: Record<string, string> = {
+        denied: 'Google authorization was cancelled. You can try again.',
+        account_conflict: 'This Google account is already linked. Sign out and sign in with that Google account.',
+        scope_denied: 'Google did not grant every required health permission. Try linking again.',
+        health_profile: 'Set up Google Health with your Google account, then try linking again.',
+      }
+      setError(linkErrors[callbackStatus] ?? 'Could not link Google Health. Check your Google account and try again.')
+    }
     let active = true
     Promise.all([
       apiRequest<Account>('/auth/me/', token),
@@ -101,72 +130,124 @@ function WorkspacePage({ token, onSignOut }: Props) {
     }
   }
 
+  async function openFriends() {
+    setModal('friends')
+    setFriendBusy(true)
+    setFriendError('')
+    setFriendMessage('')
+    try {
+      await refreshFriends()
+    } catch (caught) {
+      setFriendError(caught instanceof Error ? caught.message : 'Could not load friends.')
+    } finally {
+      setFriendBusy(false)
+    }
+  }
+
   async function sendFriendRequest(username: string) {
-    setBusy(true)
-    setError('')
-    setMessage('')
+    setFriendBusy(true)
+    setFriendError('')
+    setFriendMessage('')
     try {
       await apiRequest('/friends/requests/', token, { method: 'POST', body: JSON.stringify({ username }) })
       await refreshFriends()
-      setMessage('Friend request sent.')
+      setFriendMessage('Friend request sent.')
     } catch (caught) {
-      const reason = caught instanceof Error ? caught.message : 'Could not send friend request.'
-      setError(reason)
+      setFriendError(caught instanceof Error ? caught.message : 'Could not send friend request.')
       throw caught
     } finally {
-      setBusy(false)
+      setFriendBusy(false)
     }
   }
 
   async function respondToRequest(requestId: number, action: 'accept' | 'decline') {
-    setBusy(true)
-    setError('')
+    setFriendBusy(true)
+    setFriendError('')
+    setFriendMessage('')
     try {
       await apiRequest(`/friends/requests/${requestId}/respond/`, token, {
         method: 'POST', body: JSON.stringify({ action }),
       })
       await refreshFriends()
+      if (action === 'accept') setCompetitionRefresh(current => current + 1)
+      setFriendMessage(action === 'accept' ? 'Friend added.' : 'Friend request declined.')
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not update friend request.')
+      setFriendError(caught instanceof Error ? caught.message : 'Could not update friend request.')
     } finally {
-      setBusy(false)
+      setFriendBusy(false)
     }
   }
 
   async function signOut() {
+    try { await disableWorkoutNotifications(token) } catch { /* Sign out even if push service is unavailable. */ }
     try { await apiRequest('/auth/logout/', token, { method: 'POST' }) } catch { /* Clear the local session if the API is unavailable. */ }
     onSignOut()
   }
 
   if (!account) return <main className="workspace-loading" aria-label="Loading account">Loading your space…</main>
 
+  if (account.needs_username) return <ProfileModal account={account} token={token} setup
+    onClose={signOut} onSave={setAccount}/>
+
+  if (!connected && !mockData) return <main className="auth-page">
+    <Brand/>
+    <Card className="auth-card">
+      <h1>Connect Google Health</h1>
+      <p>Welcome, {account.first_name || account.username}. Link the Google account you use for your health data to access competitions and track your goals.</p>
+      {error && <StatusMessage kind="error">{error}</StatusMessage>}
+      <div className="account-setup-actions">
+        <Button block type="primary" size="large" loading={busy} onClick={connectGoogleHealth}>Link Google Health</Button>
+        <Button type="text" onClick={signOut}>Sign out</Button>
+      </div>
+    </Card>
+  </main>
+
   const syncSelectedPeriod = () => loadHealth(view === 'Day' ? { start: date, end: date } : healthPeriodRange(today, period))
   const syncLabel = view === 'Day' ? (date === today ? 'Sync today' : 'Sync selected day') : period.page ? 'Sync selected dates' : `Sync last ${period.days} days`
 
   return <main className="workspace-page">
-    <WorkspaceHeader username={account.username} onSignOut={signOut}/>
+    <WorkspaceHeader username={account.username} displayName={[account.first_name, account.last_name].filter(Boolean).join(' ')}
+      incomingCount={requests.incoming.length} onOpenFriends={openFriends} onOpenProfile={() => setModal('profile')} onSignOut={signOut}/>
+    <Modal title="Friends" className="workspace-modal friends-social-modal" width={850} open={modal === 'friends'} footer={null} onCancel={() => setModal(null)} destroyOnHidden>
+      {friendMessage && <StatusMessage kind="success">{friendMessage}</StatusMessage>}
+      {friendError && <StatusMessage kind="error">{friendError}</StatusMessage>}
+      <FriendsSocial token={token} username={account.username} friends={friends} incoming={requests.incoming} outgoing={requests.outgoing} busy={friendBusy}
+        onAdd={sendFriendRequest} onRespond={respondToRequest}/>
+    </Modal>
+    {modal === 'profile' && <ProfileModal account={account} token={token} onClose={() => setModal(null)}
+      onSave={updated => { setAccount(updated); setModal(null) }}/> }
     <div className="workspace-content">
+      <Tabs activeKey={section} onChange={setSection} items={[
+        { key: 'overview', label: 'Overview' },
+        { key: 'competition', label: 'Competition' },
+      ]}/>
       <div className="workspace-overview-heading">
-        <h1>Overview</h1>
-        {(connected || mockData) && <Segmented<'Day' | 'Trends'> aria-label="Health view" options={['Day', 'Trends']} value={view} onChange={setView} />}
+        <h1>{section === 'overview' ? 'Overview' : 'Competition'}</h1>
       </div>
       {message && <StatusMessage kind="success">{message}</StatusMessage>}
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      {mockData && <p className="workspace-sample-data">Sample data</p>}
-      <div className="workspace-dashboard">
-        <div className="workspace-health">
-          {!mockData && !connected && <GoogleHealthCard connected={false} busy={busy} onConnect={connectGoogleHealth} onSync={syncSelectedPeriod}/>}
-          {(connected || mockData) && (view === 'Day'
-            ? <DailyHealth key={account.username} records={records} date={date} today={today} username={account.username}
-              earliest={shiftHealthDate(today, 1 - HEALTH_HISTORY_DAYS)} onDateChange={setDate}/>
-            : <HealthRecords records={records} endDate={today} period={period} onPeriodChange={setPeriod}/>)}
+      {section === 'competition' && <CompetitionPanel token={token} username={account.username} friends={friends} mockData={mockData} syncing={busy}
+        refreshVersion={competitionRefresh}
+        onSync={connected ? () => loadHealth(healthPeriodRange(today, { days: 7, page: 0 })) : undefined}/>}
+      {section === 'overview' && <MetricDashboard token={token} records={records} date={date} today={today} onRecords={mergeRecords} onSections={setDashboardSections} onDateChange={setDate}/>}
+      {section === 'overview' && dashboardSections.includes('health') && <section className="workspace-health-section" aria-labelledby="workspace-health-title">
+        <div className="workspace-overview-heading">
+          <h2 id="workspace-health-title">Health overview</h2>
+          {(connected || mockData) && <Segmented<'Day' | 'Trends'> aria-label="Health view" options={['Day', 'Trends']} value={view} onChange={setView} />}
         </div>
-        <div className="workspace-sidebar">
-          {connected && <GoogleHealthCard connected busy={busy} onConnect={connectGoogleHealth} onSync={syncSelectedPeriod} syncLabel={syncLabel}/>}
-          <FriendsPanel friends={friends} incoming={requests.incoming} outgoing={requests.outgoing} busy={busy} onAdd={sendFriendRequest} onRespond={respondToRequest}/>
-          <p className="privacy-note">Your health records are private and aren’t shared with friends.</p>
+        <div className={`workspace-dashboard ${connected ? '' : 'workspace-dashboard-single'}`}>
+          <div className="workspace-health">
+            {(connected || mockData) && (view === 'Day'
+              ? <DailyHealth key={account.username} records={records} date={date} today={today} username={account.username}
+                earliest={shiftHealthDate(today, 1 - HEALTH_HISTORY_DAYS)} onDateChange={setDate}/>
+              : <HealthRecords records={records} endDate={today} period={period} onPeriodChange={setPeriod}/>)}
+          </div>
+          {connected && <div className="workspace-sidebar">
+            <GoogleHealthCard connected busy={busy} onConnect={connectGoogleHealth} onSync={syncSelectedPeriod} syncLabel={syncLabel}/>
+          </div>}
         </div>
-      </div>
+        <p className="privacy-note">Choose which goal totals and workout summaries you share with accepted friends in your competition and Friends settings.</p>
+      </section>}
     </div>
   </main>
 }

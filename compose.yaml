@@ -16,6 +16,7 @@ services:
       retries: 10
 
   api:
+    image: caloriecomp-api
     build:
       context: .
       dockerfile: Dockerfile
@@ -37,6 +38,21 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+
+  workout-watcher:
+    image: caloriecomp-api
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://caloriecomp:caloriecomp@db:5432/caloriecomp
+      DJANGO_SETTINGS_MODULE: config.settings.local
+    volumes:
+      - ./backend:/app/backend
+    command: ["uv", "run", "python", "backend/manage.py", "watch_workouts"]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   postgres_data:

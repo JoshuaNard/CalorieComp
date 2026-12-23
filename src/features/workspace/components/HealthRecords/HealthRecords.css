@@ -299,3 +299,20 @@
   .health-chart-heading h3 { font-size: 17px; }
   .health-chart-plot-month { min-width: 720px; }
 }
+
+@media (max-width: 600px) {
+  .health-dashboard-heading { margin-bottom: 7px; }
+  .health-dashboard-heading h2 { font-size: 18px; }
+  .health-period-navigation { margin-bottom: 9px; gap: 6px; font-size: 12px; }
+  .health-metrics, .health-day-summary { gap: 6px; margin-bottom: 9px; }
+  .health-metrics .health-metric { gap: 3px; padding: 8px; border-radius: 11px; }
+  .health-metric-label { font-size: 12px; gap: 4px; }
+  .health-metric-label svg { width: 15px; height: 15px; }
+  .health-metric strong { font-size: 15px; }
+  .health-mini-chart { height: 18px; }
+  .health-chart-heading { margin-bottom: 10px; gap: 7px; }
+  .health-chart-heading h3 { font-size: 16px; }
+  .health-chart-grid { --plot-height: 122px; padding-top: 7px; }
+  .health-day-summary { margin-top: 8px; padding-top: 8px; }
+  .health-day-summary > div { padding: 5px 7px; }
+}

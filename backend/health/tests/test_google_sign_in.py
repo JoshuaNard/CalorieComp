@@ -9,7 +9,7 @@ from requests import HTTPError, Response
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
-from ..models import GoogleAccount
+from ..models import GoogleAccount, GoogleHealthConnection
 from ..services import GoogleScopeDenied, decrypt_token, exchange_authorization_code, sign_in_scopes
 
 
@@ -47,9 +47,25 @@ class GoogleSignInTests(TestCase):
 
         account = GoogleAccount.objects.get(subject="google-subject")
         self.assertNotEqual(account.user, local_user)
+        self.assertTrue(account.needs_username)
         self.assertEqual(Token.objects.get(key=finish.json()["token"]).user, account.user)
         self.assertEqual(decrypt_token(account.user.google_health_connection.refresh_token_encrypted), "google-refresh")
         self.assertEqual(get_user_model().objects.count(), 2)
+
+    @patch("health.views.identity_for_access_token", return_value={"healthUserId": "linked-health"})
+    @patch("health.views.google_sign_in_identity", return_value={"sub": "google-subject"})
+    @patch("health.views.exchange_authorization_code")
+    def test_google_sign_in_reuses_a_previously_linked_local_account(self, exchange, claims, identity):
+        user = get_user_model().objects.create_user(username="jordan")
+        GoogleHealthConnection.objects.create(user=user, health_user_id="linked-health", access_token_encrypted="previous")
+        exchange.return_value = SimpleNamespace(token="google-access", refresh_token="google-refresh", expiry=None, scopes=None)
+        state, verifier = self.start()
+        self.client.get(reverse("google-health-callback"), {"state": state, "code": "code"})
+        response = self.client.post(reverse("google-sign-in-finish"), {"verifier": verifier})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Token.objects.get(key=response.json()["token"]).user, user)
+        self.assertFalse(GoogleAccount.objects.get(user=user).needs_username)
+        self.assertEqual(get_user_model().objects.count(), 1)
 
     def test_denied_consent_returns_to_app_without_a_session_token(self):
         state, verifier = self.start()
