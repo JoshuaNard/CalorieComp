@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Django API under gunicorn on 127.0.0.1:8001. deploy.py installs this with __STATE__ filled in. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.joshnardone.caloriecomp.api</string>
+	<key>WorkingDirectory</key>
+	<string>__STATE__/current</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__STATE__/current/.venv/bin/gunicorn</string>
+		<string>--chdir</string>
+		<string>backend</string>
+		<string>config.wsgi:application</string>
+		<string>--bind</string>
+		<string>127.0.0.1:8001</string>
+		<string>--workers</string>
+		<string>3</string>
+		<string>--timeout</string>
+		<string>60</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>DJANGO_SETTINGS_MODULE</key>
+		<string>config.settings.production</string>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>StandardOutPath</key>
+	<string>__STATE__/logs/api.log</string>
+	<key>StandardErrorPath</key>
+	<string>__STATE__/logs/api.error.log</string>
+</dict>
+</plist>

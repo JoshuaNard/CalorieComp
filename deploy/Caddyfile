@@ -1,0 +1,46 @@
+# CalorieComp site for the Mac's Caddy, next to comp4960's :3001 site.
+# Cloudflare Tunnel forwards https://<your CalorieComp domain> to http://127.0.0.1:3002.
+# Copy this block into the server's Caddyfile once, then run `caddy reload` (or `brew services restart caddy`).
+# If Caddy runs without HOME set, replace {$HOME} with your home folder, e.g. /Users/you.
+http://:3002 {
+	bind 127.0.0.1
+	encode zstd gzip
+
+	# Two workout photos of up to 10 MB each are posted together.
+	request_body {
+		max_size 25MB
+	}
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Django (gunicorn under launchd): the API and Google's OAuth callbacks. The admin site is not exposed.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8001 {
+			# Every request arrives over HTTPS at Cloudflare; the tunnel hop to Caddy is plain HTTP.
+			header_up X-Forwarded-Proto https
+			# The real visitor address, used for sign-up rate limits.
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+		}
+	}
+
+	# The built React app from the active release.
+	handle {
+		root * {$HOME}/Sites/caloriecomp/current/dist
+
+		# Hashed build assets never change, so browsers can keep them.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+
+		# The app shell and service worker must be revalidated so updates reach installed phones.
+		@shell path / /index.html /sw.js /registerSW.js /workout-notifications.js /manifest.webmanifest /deployment-id.txt
+		header @shell Cache-Control "no-cache"
+
+		try_files {path} /index.html
+		file_server
+	}
+}

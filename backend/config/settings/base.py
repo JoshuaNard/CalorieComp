@@ -81,7 +81,14 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.TokenAuthentication",
     ],
+    "DEFAULT_THROTTLE_RATES": {
+        "login": env("LOGIN_THROTTLE_RATE", default="20/hour"),
+        "signup": env("SIGNUP_THROTTLE_RATE", default="20/hour"),
+    },
 }
+
+# When set, creating an account with a password requires this code. Share it with the people you invite.
+SIGNUP_INVITE_CODE = env("SIGNUP_INVITE_CODE", default="")
 
 GOOGLE_HEALTH_CLIENT_ID = env("GOOGLE_HEALTH_CLIENT_ID", default="")
 GOOGLE_HEALTH_CLIENT_SECRET = env("GOOGLE_HEALTH_CLIENT_SECRET", default="")

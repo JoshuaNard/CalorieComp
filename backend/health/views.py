@@ -15,10 +15,11 @@ from django.views.decorators.http import require_GET
 from requests import HTTPError, RequestException
 from rest_framework import status
 from rest_framework.authtoken.models import Token
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from .throttles import LoginThrottle, SignupThrottle
 from .models import Friendship, GoogleAccount, GoogleHealthConnection, HealthRecord, OAuthState
 from .services import (
     GoogleScopeDenied,
@@ -73,10 +74,16 @@ def health_check(request):
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([SignupThrottle])
 def register(request):
     username = request.data.get("username", "").strip()
     password = request.data.get("password", "")
     email = request.data.get("email", "").strip()
+    invite = request.data.get("invite_code", "")
+    if settings.SIGNUP_INVITE_CODE and not (
+        isinstance(invite, str) and secrets.compare_digest(invite.strip().encode(), settings.SIGNUP_INVITE_CODE.encode())
+    ):
+        return Response({"error": "Enter the invite code you were given to create an account."}, status=403)
     if not username or not password:
         return Response({"error": "username and password are required"}, status=400)
     if len(password) < 10:
@@ -92,6 +99,7 @@ def register(request):
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([LoginThrottle])
 def api_login(request):
     username = request.data.get("username", "").strip()
     password = request.data.get("password", "")
@@ -113,6 +121,7 @@ def api_logout(request):
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([SignupThrottle])
 def google_sign_in_start(request):
     if not settings.GOOGLE_HEALTH_CLIENT_ID or not settings.GOOGLE_HEALTH_CLIENT_SECRET:
         return Response({"error": "Google OAuth credentials are not configured"}, status=503)

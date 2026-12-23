@@ -18,7 +18,11 @@ Install the PWA to the iPhone Home Screen and enable workout alerts from the bel
 
 The Docker Compose workout watcher checks subscribed users for new Google Health exercise sessions every five minutes. Google Health workout availability depends on device synchronization, so a watch-start event can only prompt once the session is available to the API. Run `python backend/manage.py watch_workouts --once` for a single detection pass.
 
-Development uses a stable development-only VAPID key. For production, generate a dedicated P-256 private key and configure `WEB_PUSH_PRIVATE_KEY` (base64url-encoded PKCS8 DER or PEM) and `WEB_PUSH_SUBJECT` (a real mailto or HTTPS contact). Keep that key stable across deployments and run the workout watcher alongside the API. HTTPS is required for camera and push features outside localhost.
+Development uses a stable development-only VAPID key. For production, `deploy/generate-secrets.sh` generates a dedicated P-256 private key for `WEB_PUSH_PRIVATE_KEY`; also set `WEB_PUSH_SUBJECT` (a real mailto or HTTPS contact). Keep that key stable across deployments and run the workout watcher alongside the API. HTTPS is required for camera and push features outside localhost.
+
+## Deployment
+
+Merging to `main` deploys to the Mac server automatically once CI passes. See [Deploying to the Mac server](docs/deployment.md) for the one-time server setup, Caddy and Cloudflare Tunnel configuration, backups and day-to-day operation.
 
 ## Reference
 

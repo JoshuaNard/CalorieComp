@@ -32,6 +32,7 @@ function AuthPage({ onAuthenticated }: Props) {
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [inviteCode, setInviteCode] = useState('')
   const [error, setError] = useState<string | typeof GOOGLE_HEALTH_PROFILE_REQUIRED>('')
   const [busy, setBusy] = useState(false)
 
@@ -98,7 +99,7 @@ function AuthPage({ onAuthenticated }: Props) {
       const route = mode === 'register' ? '/auth/register/' : '/auth/login/'
       const result = await apiRequest<AuthResponse>(route, undefined, {
         method: 'POST',
-        body: JSON.stringify({ username, password, ...(mode === 'register' ? { email } : {}) }),
+        body: JSON.stringify({ username, password, ...(mode === 'register' ? { email, invite_code: inviteCode.trim() } : {}) }),
       })
       setPassword('')
       onAuthenticated(result.token)
@@ -130,6 +131,7 @@ function AuthPage({ onAuthenticated }: Props) {
         <label>Username<Input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
         {mode === 'register' && <label>Email <span className="optional">(optional)</span><Input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>}
         <label>Password<Input type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={mode === 'register' ? 10 : undefined} value={password} onChange={e => setPassword(e.target.value)} required /></label>
+        {mode === 'register' && <label>Invite code <span className="optional">(if you were given one)</span><Input autoComplete="off" value={inviteCode} onChange={e => setInviteCode(e.target.value)} /></label>}
         {mode === 'register' && <><span className="field-hint">Use at least 10 characters.</span><p className="auth-link-notice">Google Health linking is required after account creation.</p></>}
         <Button className="full-width" type="primary" size="large" htmlType="submit" disabled={busy || googleBusy}>{busy ? 'Please wait…' : mode === 'register' ? 'Create your account' : 'Sign in to your account'}</Button>
       </form>
