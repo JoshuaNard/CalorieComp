@@ -26,12 +26,12 @@ jobs:
       - name: Django checks
         run: uv run --locked python backend/manage.py check
         env:
-          DATABASE_URL: sqlite:///:memory:
+          DATABASE_URL: "sqlite:///:memory:"
 
       - name: Backend tests
         run: uv run --locked python backend/manage.py test health.tests
         env:
-          DATABASE_URL: sqlite:///:memory:
+          DATABASE_URL: "sqlite:///:memory:"
 
       - name: Deploy script tests
         run: uv run --locked python -m unittest deploy/test_deploy.py
