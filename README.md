@@ -8,12 +8,10 @@ CalorieComp is an installable web app. Family members can sign in with Google an
 
 ## Tech stack
 
-- **Frontend** — React, TypeScript, Vite, and Ant Design, with Bun for package management
-- **Backend** — Python, Django REST Framework, and PostgreSQL
-- **Health integration** — Google OAuth and the Google Health API for Fitbit data
+- **Frontend** | React, TypeScript, Vite, and Ant Design, with Bun for package management
+- **Backend** | Python, Django REST Framework, and PostgreSQL
+- **Health integration** | Google OAuth and the Google Health API for Fitbit data
 
 ## Reference
 
 - [Health data fields](docs/health-data-fields.md)
-
-zzz
