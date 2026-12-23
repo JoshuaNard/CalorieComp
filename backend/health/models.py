@@ -125,6 +125,8 @@ class WorkoutCheckIn(models.Model):
     front_photo = models.BinaryField(null=True, blank=True)
     rear_photo = models.BinaryField(null=True, blank=True)
     posted_at = models.DateTimeField(null=True, blank=True)
+    # When the workout photo was taken, as reported by the camera device.
+    captured_at = models.DateTimeField(null=True, blank=True)
     dismissed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

@@ -11,7 +11,7 @@ import type { Goals, MetricTotals } from '@/features/workspace/components/Compet
 import type { FriendRequest, FriendSummary } from '@/features/workspace/types'
 import CheckInPhotos from '@/features/workspace/components/WorkoutCheckIn/CheckInPhotos'
 import type { CheckIn, WorkoutResults } from '@/features/workspace/components/WorkoutCheckIn/types'
-import { workoutIcon, workoutName } from '@/features/workspace/components/WorkoutCheckIn/workoutDisplay'
+import { checkinTime, workoutIcon, workoutName, workoutTimeLabel } from '@/features/workspace/components/WorkoutCheckIn/workoutDisplay'
 import './FriendsSocial.css'
 
 type Workout = WorkoutResults & {
@@ -50,6 +50,10 @@ function initials(username: string) {
   return username.slice(0, 1).toUpperCase()
 }
 
+function WorkoutTime({ date, startedAt }: { date: string; startedAt?: string | null }) {
+  return startedAt ? <time dateTime={startedAt}>{workoutTimeLabel(startedAt)}</time> : <time dateTime={date}>{dateLabel(date)}</time>
+}
+
 function WorkoutHeading({ type }: { type: string }) {
   const Icon = workoutIcon(type)
   return <div className="social-workout-main">
@@ -76,8 +80,8 @@ function WorkoutCard({ workout, onOpenFriend }: { workout: Workout; onOpenFriend
         <Avatar size={36}>{initials(workout.username)}</Avatar>
         <strong>{workout.username}</strong>
         <ChevronRight size={15} aria-hidden="true"/>
-      </button> : <span className="social-workout-date">{dateLabel(workout.date)}</span>}
-      {onOpenFriend && <time dateTime={workout.date}>{dateLabel(workout.date)}</time>}
+      </button> : <span className="social-workout-date"><WorkoutTime date={workout.date} startedAt={workout.started_at}/></span>}
+      {onOpenFriend && <WorkoutTime date={workout.date} startedAt={workout.started_at}/>}
     </div>
     <WorkoutHeading type={workout.type}/>
     <WorkoutReadings results={workout}/>
@@ -93,7 +97,7 @@ function PhotoPost({ checkin, token, username, onOpenFriend, onRemove }: {
       {onOpenFriend && !own ? <button type="button" className="social-workout-author" onClick={() => onOpenFriend(checkin.username)}>
         <Avatar size={36}>{initials(checkin.username)}</Avatar><strong>{checkin.username}</strong><ChevronRight size={15}/>
       </button> : <div className="social-workout-author"><Avatar size={36}>{initials(checkin.username)}</Avatar><strong>{own ? 'You' : checkin.username}</strong></div>}
-      <time dateTime={checkin.date}>{dateLabel(checkin.date)}</time>
+      <time dateTime={checkinTime(checkin)}>{workoutTimeLabel(checkinTime(checkin))}</time>
       {own && onRemove && <Popconfirm title="Remove this photo check-in?" onConfirm={() => onRemove(checkin.id)} okText="Remove">
         <Button type="text" icon={<Trash2 size={16}/>} aria-label="Remove check-in"/>
       </Popconfirm>}

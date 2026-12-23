@@ -138,6 +138,26 @@ class CheckInTests(TestCase):
         self.assertEqual(post["results"]["calories"], 320)
 
     @patch("health.checkins.notify_checkin")
+    def test_photo_time_is_shared_and_implausible_times_fall_back(self, notify):
+        detail = lambda checkin: reverse("check-in-detail", args=[checkin.pk])
+        taken = timezone.now() - timedelta(minutes=40)
+        first = WorkoutCheckIn.objects.create(user=self.user, started_at=taken)
+        self.client.post(detail(first), {"front": photo("f.jpg"), "rear": photo("r.jpg"),
+                                         "captured_at": taken.isoformat()}, format="multipart")
+        first.refresh_from_db()
+        self.assertEqual(first.captured_at, taken)
+        for raw in ["not a time", (timezone.now() + timedelta(hours=3)).isoformat(),
+                    (timezone.now() - timedelta(days=5)).isoformat()]:
+            checkin = WorkoutCheckIn.objects.create(user=self.user, started_at=timezone.now())
+            self.client.post(detail(checkin), {"front": photo("f.jpg"), "rear": photo("r.jpg"), "captured_at": raw},
+                             format="multipart")
+            checkin.refresh_from_db()
+            self.assertEqual(checkin.captured_at, checkin.posted_at)
+        self.client.force_authenticate(self.friend)
+        posts = self.client.get(reverse("friend-activity")).json()["check_ins"]
+        self.assertIn(taken.isoformat()[:16], [post["captured_at"][:16] for post in posts])
+
+    @patch("health.checkins.notify_checkin")
     def test_attach_recent_synced_workout_when_posting(self, notify):
         started = timezone.now() - timedelta(hours=1)
         session = {

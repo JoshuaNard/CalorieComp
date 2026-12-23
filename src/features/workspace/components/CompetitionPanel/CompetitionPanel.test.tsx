@@ -21,7 +21,7 @@ const competition = {
 const feed = {
   share_activity: true, friends: [], workouts: [],
   check_ins: [
-    { id: 7, username: 'maya', started_at: '2026-12-19T15:00:00Z', posted_at: '2026-12-19T16:00:00Z', date: '2026-12-19', type: 'RUNNING',
+    { id: 7, username: 'maya', started_at: '2026-12-19T15:00:00Z', posted_at: '2026-12-19T16:00:00Z', captured_at: '2026-12-19T15:20:00Z', date: '2026-12-19', type: 'RUNNING',
       linked_workout: true, results: { minutes: 32, calories: 310, distance: 5.2 }, results_shared: true, results_source: 'synced', caption: 'Hill repeats' },
     { id: 6, username: 'sam', started_at: '2026-12-18T15:00:00Z', posted_at: '2026-12-18T16:00:00Z', date: '2026-12-18', type: 'STRENGTH_TRAINING',
       linked_workout: false, results: { minutes: 45, calories: null, distance: null }, results_shared: true, results_source: 'manual', caption: '' },
@@ -85,6 +85,8 @@ describe('CompetitionPanel', () => {
     render(<CompetitionPanel token="token" username="alex" friends={[{ username: 'maya' }]}/>)
     const feedRegion = await screen.findByRole('region', { name: 'Workout feed' })
     expect(await within(feedRegion).findByText('Hill repeats')).toBeInTheDocument()
+    expect(feedRegion.querySelectorAll('time[datetime="2026-12-19T15:20:00Z"]').length).toBeGreaterThanOrEqual(2)
+    expect(within(feedRegion).getAllByText(/Dec 19 · /).length).toBeGreaterThan(0)
     expect(within(feedRegion).getByText('1 / 2')).toBeInTheDocument()
     expect(within(feedRegion).getByText('Running')).toBeInTheDocument()
     expect(within(feedRegion).getByText('Synced')).toBeInTheDocument()

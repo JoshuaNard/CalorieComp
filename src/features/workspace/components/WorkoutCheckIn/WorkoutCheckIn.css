@@ -51,3 +51,4 @@
 .checkin-detail-inputs .ant-input-number { width: 100%; }
 .checkin-synced-results { display: grid; gap: 3px; margin: 0; padding: 10px 12px; border-radius: 12px; background: #e9f6ee; color: #1d6b45; font-size: 14px; font-weight: 650; }
 .checkin-synced-results strong { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+.checkin-optional { font-weight: 500; font-size: 12px; color: var(--muted-foreground); margin-left: 4px; }

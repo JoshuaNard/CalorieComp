@@ -1,12 +1,12 @@
 import { Avatar, Button, Skeleton } from 'antd'
-import { ChevronLeft, ChevronRight, Images, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock, Images, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { apiRequest } from '@/shared/api/client'
 import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
 import CheckInPhotos from '@/features/workspace/components/WorkoutCheckIn/CheckInPhotos'
 import type { CheckIn } from '@/features/workspace/components/WorkoutCheckIn/types'
-import { workoutIcon, workoutName } from '@/features/workspace/components/WorkoutCheckIn/workoutDisplay'
+import { checkinTime, timeAgo, workoutIcon, workoutName, workoutTimeLabel } from '@/features/workspace/components/WorkoutCheckIn/workoutDisplay'
 import './WorkoutFeed.css'
 
 type Props = {
@@ -20,21 +20,12 @@ type Props = {
 }
 
 const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
-const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
-
-function postedLabel(value: string) {
-  const minutes = Math.round((Date.now() - Date.parse(value)) / 60000)
-  if (minutes < 60) return relative.format(-Math.max(minutes, 0), 'minute')
-  if (minutes < 60 * 24) return relative.format(-Math.round(minutes / 60), 'hour')
-  if (minutes < 60 * 24 * 7) return relative.format(-Math.round(minutes / 1440), 'day')
-  return shortDate.format(new Date(value))
-}
 
 function FeedSlide({ checkin, token, own, loadPhotos, position, total }: {
   checkin: CheckIn; token: string; own: boolean; loadPhotos: boolean; position: number; total: number
 }) {
   const Icon = workoutIcon(checkin.type)
+  const taken = checkinTime(checkin)
   const results = checkin.results
   const readings = results ? [
     { label: 'Duration', value: results.minutes, unit: 'min' },
@@ -47,7 +38,7 @@ function FeedSlide({ checkin, token, own, loadPhotos, position, total }: {
       <div className="workout-feed-author">
         <Avatar size={26}>{checkin.username.slice(0, 1).toUpperCase()}</Avatar>
         <strong>{own ? 'You' : checkin.username}</strong>
-        <time dateTime={checkin.posted_at ?? checkin.date}>{postedLabel(checkin.posted_at ?? checkin.started_at)}</time>
+        <time dateTime={taken}>{timeAgo(taken)}</time>
       </div>
     </div>
     <div className="workout-feed-info">
@@ -58,6 +49,9 @@ function FeedSlide({ checkin, token, own, loadPhotos, position, total }: {
           {checkin.results_source === 'synced' ? 'Synced' : 'Logged'}
         </span>}
       </div>
+      <p className="workout-feed-time"><Clock size={14} aria-hidden="true"/>
+        <time dateTime={taken}>{workoutTimeLabel(taken)}</time>
+      </p>
       {readings.length > 0 ? <dl className="workout-feed-readings">
         {readings.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{decimal.format(item.value!)} <small>{item.unit}</small></dd></div>)}
       </dl> : <p className="workout-feed-pending">{checkin.results_shared === false ? 'Workout results are private.' : 'Results appear after the workout syncs.'}</p>}

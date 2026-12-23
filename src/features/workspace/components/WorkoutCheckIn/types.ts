@@ -9,6 +9,8 @@ export type CheckIn = {
   username: string
   started_at: string
   posted_at: string | null
+  /** When the workout photo was taken; falls back to the posting time. */
+  captured_at?: string | null
   date: string
   type: string
   linked_workout?: boolean

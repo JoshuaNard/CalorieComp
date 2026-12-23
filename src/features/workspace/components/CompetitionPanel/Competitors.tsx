@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { apiRequest } from '@/shared/api/client'
 import WorkoutFeed from '@/features/workspace/components/WorkoutFeed/WorkoutFeed'
-import { workoutIcon, workoutName } from '@/features/workspace/components/WorkoutCheckIn/workoutDisplay'
+import { workoutIcon, workoutName, workoutTimeLabel } from '@/features/workspace/components/WorkoutCheckIn/workoutDisplay'
 import type { WorkoutResults } from '@/features/workspace/components/WorkoutCheckIn/types'
 import { ActivityRings } from './GoalRings'
 import { compact, dateLabel, hasData, metricShared, metrics, number, overallRank, progress, score, weekdayLabel } from './competitionGoals'
@@ -156,7 +156,9 @@ function RecentWorkouts({ token, person, since }: { token: string; person: Parti
           return <li key={workout.id}>
             <span className="workout-feed-icon"><Icon size={16} aria-hidden="true"/></span>
             <div><strong>{workoutName(workout.type)}</strong><small>{summary || 'No results recorded'}</small></div>
-            <time dateTime={workout.date}>{weekdayLabel(workout.date)} {dateLabel(workout.date)}</time>
+            {workout.started_at
+              ? <time dateTime={workout.started_at}>{workoutTimeLabel(workout.started_at)}</time>
+              : <time dateTime={workout.date}>{weekdayLabel(workout.date)} {dateLabel(workout.date)}</time>}
           </li>
         })}
       </ul>}

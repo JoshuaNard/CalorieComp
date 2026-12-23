@@ -63,7 +63,7 @@ describe('WorkoutCheckIn', () => {
     expect(screen.getByAltText('Captured selfie')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Attach a synced workout' })).not.toBeInTheDocument()
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Duration in minutes' }), { target: { value: '40' } })
-    fireEvent.change(screen.getByRole('textbox', { name: 'Caption' }), { target: { value: ' Easy run ' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), { target: { value: ' Easy run ' } })
     const request = await post()
     const body = request.body as FormData
     expect((body.get('front') as File).name).toBe('front.jpg')
@@ -71,6 +71,9 @@ describe('WorkoutCheckIn', () => {
     expect(body.get('minutes')).toBe('40')
     expect(body.get('calories')).toBeNull()
     expect(body.get('caption')).toBe('Easy run')
+    const taken = Date.parse(body.get('captured_at') as string)
+    expect(Date.now() - taken).toBeGreaterThanOrEqual(0)
+    expect(Date.now() - taken).toBeLessThan(60_000)
     expect((request.headers as Headers).has('Content-Type')).toBe(false)
   })
 

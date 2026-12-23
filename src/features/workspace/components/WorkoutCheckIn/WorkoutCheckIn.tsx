@@ -5,11 +5,11 @@ import { apiRequest } from '@/shared/api/client'
 import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
 import { disableWorkoutNotifications, enableWorkoutNotifications, notificationStatus, pushSupported } from './workoutNotifications'
 import type { CheckIn, RecentWorkout, WorkoutResults } from './types'
-import { WORKOUT_TYPES, workoutName } from './workoutDisplay'
+import { WORKOUT_TYPES, workoutName, workoutTimeLabel } from './workoutDisplay'
 import LiveCamera from './LiveCamera'
 import './WorkoutCheckIn.css'
 
-type CapturedPhoto = { file: File; url: string }
+type CapturedPhoto = { file: File; url: string; takenAt: Date }
 type CameraSide = 'rear' | 'front'
 type Details = WorkoutResults & { caption: string }
 
@@ -95,7 +95,7 @@ function WorkoutCheckIn({ token, refreshVersion, onPosted }: { token: string; re
 
   function capture(side: CameraSide, file: File) {
     setError('')
-    const photo = { file, url: URL.createObjectURL(file) }
+    const photo = { file, url: URL.createObjectURL(file), takenAt: new Date() }
     if (side === 'front') setFront(photo)
     else setRear(photo)
   }
@@ -142,6 +142,7 @@ function WorkoutCheckIn({ token, refreshVersion, onPosted }: { token: string; re
       body.append('front', front.file)
       body.append('rear', rear.file)
       body.append('exercise_type', exerciseType)
+      body.append('captured_at', rear.takenAt.toISOString())
       if (attached) body.append('workout_key', attached)
       // Synced results take precedence, so only send typed values when nothing synced is attached.
       if (!syncedResults) for (const field of ['minutes', 'calories', 'distance'] as const) {
@@ -257,12 +258,12 @@ function WorkoutCheckIn({ token, refreshVersion, onPosted }: { token: string; re
               <label>Distance (km)<InputNumber aria-label="Distance in kilometers" min={0} max={500} step={0.1} value={details.distance}
                 onChange={value => setDetails(current => ({ ...current, distance: value }))}/></label>
             </div>}
-          <label className="checkin-type-field">Caption
-            <Input.TextArea aria-label="Caption" placeholder="How did it go?" maxLength={280} showCount autoSize={{ minRows: 2, maxRows: 4 }}
+          <label className="checkin-type-field"><span>Description <span className="checkin-optional">Optional</span></span>
+            <Input.TextArea aria-label="Description" placeholder="Add a description, like how it went or what you trained" maxLength={280} showCount autoSize={{ minRows: 2, maxRows: 4 }}
               value={details.caption} onChange={event => setDetails(current => ({ ...current, caption: event.target.value }))}/>
           </label>
         </section>
-        <p className="checkin-post-note">Your photos and workout details are shared with accepted friends.{!syncedResults && ' If this workout syncs from your Fitbit later, its recorded results replace what you entered.'}</p>
+        <p className="checkin-post-note">Friends see when your photo was taken ({workoutTimeLabel(rear!.takenAt.toISOString())}). Your photos and workout details are shared with accepted friends.{!syncedResults && ' If this workout syncs from your Fitbit later, its recorded results replace what you entered.'}</p>
       </>}
     </Modal>}
   </>
