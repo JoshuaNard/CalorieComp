@@ -1,0 +1,46 @@
+name: CD
+
+# Deploys main to the Mac server after CI passes for that exact commit.
+# Runs on a self-hosted runner registered to this repository with the label caloriecomp-production.
+# It only runs for pushes to main in this repository, never for pull requests or forks.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: [self-hosted, macOS, ARM64, caloriecomp-production]
+    timeout-minutes: 20
+    concurrency:
+      group: caloriecomp-production
+      cancel-in-progress: false
+    steps:
+      - name: Check out the tested revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Download the tested frontend
+        uses: actions/download-artifact@v4
+        with:
+          name: production-frontend
+          path: dist
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Deploy to the Mac
+        env:
+          RELEASE: >-
+            ${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}-${{ github.event.workflow_run.head_sha }}
+        run: /usr/bin/python3 deploy/deploy.py "$RELEASE"

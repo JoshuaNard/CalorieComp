@@ -57,9 +57,12 @@ describe('AuthPage', () => {
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'jordan' } })
     fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'j@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'long-password-123' } })
+    fireEvent.change(screen.getByLabelText(/invite code/i), { target: { value: ' friends-2027 ' } })
     fireEvent.click(screen.getByRole('button', { name: /create your account/i }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/auth/register/', expect.objectContaining({ method: 'POST' })))
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ username: 'jordan', password: 'long-password-123', email: 'j@example.com' })
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      username: 'jordan', password: 'long-password-123', email: 'j@example.com', invite_code: 'friends-2027',
+    })
     expect(onAuthenticated).toHaveBeenCalledWith('new-token')
   })
 

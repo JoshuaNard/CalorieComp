@@ -5,12 +5,14 @@ from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
+from ..throttles import LoginThrottle
 from ..models import Friendship, GoogleAccount, GoogleHealthConnection, HealthRecord, OAuthState
 
 User = get_user_model()
@@ -19,6 +21,30 @@ User = get_user_model()
 class AccountApiTests(TestCase):
     def setUp(self):
         self.client = APIClient()
+        cache.clear()
+
+    @override_settings(SIGNUP_INVITE_CODE="friends-2027")
+    def test_registration_requires_the_invite_code_when_one_is_set(self):
+        details = {"username": "jordan", "password": "a-long-password"}
+        missing = self.client.post(reverse("register"), details, format="json")
+        wrong = self.client.post(reverse("register"), {**details, "invite_code": "guess"}, format="json")
+        self.assertEqual(missing.status_code, 403)
+        self.assertEqual(wrong.status_code, 403)
+        self.assertFalse(User.objects.filter(username="jordan").exists())
+        created = self.client.post(reverse("register"), {**details, "invite_code": " friends-2027 "}, format="json")
+        self.assertEqual(created.status_code, 201)
+
+    def test_repeated_login_attempts_for_one_account_are_throttled(self):
+        User.objects.create_user(username="jordan", password="a-long-password")
+        with patch.object(LoginThrottle, "rate", "3/hour", create=True):
+            attempts = [self.client.post(reverse("api-login"), {"username": "Jordan", "password": "wrong"}, format="json")
+                        for _ in range(3)]
+            blocked = self.client.post(reverse("api-login"), {"username": "jordan", "password": "a-long-password"},
+                                       format="json")
+            other = self.client.post(reverse("api-login"), {"username": "sam", "password": "wrong"}, format="json")
+        self.assertEqual([item.status_code for item in attempts], [401, 401, 401])
+        self.assertEqual(blocked.status_code, 429)
+        self.assertEqual(other.status_code, 401)
 
     def test_registration_creates_user_and_returns_token(self):
         response = self.client.post(

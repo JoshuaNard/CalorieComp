@@ -8,7 +8,11 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      workbox: { importScripts: ['workout-notifications.js'] },
+      workbox: {
+        importScripts: ['workout-notifications.js'],
+        // Google's OAuth redirects land on /api/... and must reach Django, not the cached app shell.
+        navigateFallbackDenylist: [/^\/api\//],
+      },
       devOptions: { enabled: true },
       includeAssets: ['favicon.svg'],
       manifest: {

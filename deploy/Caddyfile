@@ -1,0 +1,51 @@
+# CalorieComp's own Caddy, like the josh-web-apps and beam sites on this Mac.
+# launchd runs it from the active release (com.joshnardone.caloriecomp.web), so changes here
+# ship with each deploy. Cloudflare Tunnel forwards https://caloriecomp.joshnardone.com to
+# http://127.0.0.1:3002. CALORIECOMP_STATE is set by the launchd agent (~/Sites/caloriecomp).
+{
+	admin off
+	auto_https off
+}
+
+:3002 {
+	bind 127.0.0.1
+	encode zstd gzip
+
+	# Two workout photos of up to 10 MB each are posted together.
+	request_body {
+		max_size 25MB
+	}
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Django (gunicorn under launchd): the API and Google's OAuth callbacks. The admin site is not exposed.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8001 {
+			# Every request arrives over HTTPS at Cloudflare; the tunnel hop to Caddy is plain HTTP.
+			header_up X-Forwarded-Proto https
+			# The real visitor address, used for sign-up rate limits.
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+		}
+	}
+
+	# The built React app from the active release.
+	handle {
+		root * {$CALORIECOMP_STATE}/current/dist
+
+		# Hashed build assets never change, so browsers can keep them.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+
+		# The app shell and service worker must be revalidated so updates reach installed phones.
+		@shell path / /index.html /sw.js /registerSW.js /workout-notifications.js /manifest.webmanifest /deployment-id.txt
+		header @shell Cache-Control "no-cache"
+
+		try_files {path} /index.html
+		file_server
+	}
+}
