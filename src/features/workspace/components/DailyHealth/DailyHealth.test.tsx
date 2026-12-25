@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import DailyHealth from './DailyHealth'
 
-it('shows the calorie breakdown and heart rate for each recorded sleep period', () => {
+it('shows active calories and heart rate for each recorded sleep period', () => {
   const date = '2026-12-14'
   render(<DailyHealth date={date} today={date} earliest="2026-09-16" username="demo" onDateChange={vi.fn()}
     records={[
@@ -19,10 +19,11 @@ it('shows the calorie breakdown and heart rate for each recorded sleep period', 
         ],
       }] } },
     ]} />)
-  expect(screen.getByText('400 kcal to goal')).toBeInTheDocument()
-  expect(screen.getByText('150 kcal')).toBeInTheDocument()
-  expect(screen.getByText('100 kcal')).toBeInTheDocument()
-  expect(screen.getByText('50 kcal')).toBeInTheDocument()
+  // Active calories only: the 300 kcal total with its resting burn isn't counted.
+  expect(screen.getByText('150')).toBeInTheDocument()
+  expect(screen.getByText('550 kcal to goal')).toBeInTheDocument()
+  expect(screen.queryByText('300')).not.toBeInTheDocument()
+  expect(screen.queryByText(/basal/i)).not.toBeInTheDocument()
   expect(screen.getByText('100%')).toBeInTheDocument()
   expect(screen.getByText('Bedtime')).toBeInTheDocument()
   expect(screen.getByText('Wake time')).toBeInTheDocument()
@@ -46,4 +47,13 @@ it('shows the calorie breakdown and heart rate for each recorded sleep period', 
   fireEvent.keyDown(rem, { key: 'Escape' })
   expect(detail).toHaveTextContent('Choose a sleep period')
 
+})
+
+it('does not show Google\'s resting-calorie estimate as calories burned', () => {
+  const date = '2026-12-24'
+  render(<DailyHealth date={date} today={date} earliest="2026-09-16" username="no-tracker" onDateChange={vi.fn()}
+    records={[{ date, type: 'total-calories', value: { kcalSum: 1849.65 } }]} />)
+  expect(screen.queryByText(/1,849/)).not.toBeInTheDocument()
+  expect(screen.getByText('No active calories recorded for this day.')).toBeInTheDocument()
+  expect(screen.getByText('—')).toBeInTheDocument()
 })

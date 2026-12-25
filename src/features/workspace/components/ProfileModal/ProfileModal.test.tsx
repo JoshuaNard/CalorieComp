@@ -26,4 +26,53 @@ describe('ProfileModal', () => {
       }),
     }))
   })
+
+  const googleAccount = {
+    username: 'maya', first_name: '', last_name: '', email: '', birth_date: null, height_cm: null, weight_kg: null,
+    has_password: false,
+  }
+  const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
+
+  it('lets a Google sign-in account set a first password from the profile', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(ok({ has_password: true }))
+    vi.stubGlobal('fetch', fetchMock)
+    const onPasswordSet = vi.fn()
+    render(<ProfileModal account={googleAccount} token="user-token" onSave={vi.fn()} onClose={vi.fn()} onPasswordSet={onPasswordSet}/>)
+    expect(screen.getByRole('heading', { name: 'Set a password' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-long-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set password' }))
+    await waitFor(() => expect(onPasswordSet).toHaveBeenCalledOnce())
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/password/', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ new_password: 'a-long-password' }),
+    }))
+    expect(screen.getByText(/You can now sign in as @maya/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Change password' })).toBeInTheDocument()
+  })
+
+  it('asks for the current password before changing an existing one', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(ok({ has_password: true }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<ProfileModal account={{ ...googleAccount, has_password: true }} token="user-token" onSave={vi.fn()} onClose={vi.fn()}/>)
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'old-long-password' } })
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'new-long-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/auth/password/', expect.objectContaining({
+      body: JSON.stringify({ new_password: 'new-long-password', current_password: 'old-long-password' }),
+    })))
+  })
+
+  it('sets the optional password before finishing Google account setup', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(ok({ has_password: true }))
+      .mockResolvedValueOnce(ok({ ...googleAccount, username: 'maya-fit', has_password: true }))
+    vi.stubGlobal('fetch', fetchMock)
+    const onSave = vi.fn()
+    render(<ProfileModal account={{ ...googleAccount, needs_username: true }} token="user-token" setup onSave={onSave} onClose={vi.fn()}/>)
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'maya-fit' } })
+    fireEvent.change(screen.getByLabelText(/Password/), { target: { value: 'a-long-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Complete setup' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual(['/api/auth/password/', '/api/auth/me/'])
+  })
 })

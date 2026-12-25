@@ -45,44 +45,27 @@ function time(value?: string, offset?: string) {
   return seconds === undefined ? clock.format(timestamp) : deviceClock.format(timestamp + Number(seconds) * 1000)
 }
 
-function CalorieRing({ active, total, sampleBasal, goal, onGoal }: {
-  active?: number; total?: number; sampleBasal?: number; goal: number; onGoal: (value: number) => void
-}) {
-  const compatible = total !== undefined && active !== undefined && active <= total
-  const basal = compatible ? Math.min(sampleBasal ?? total - active, total - active) : undefined
-  const other = compatible ? total - active - (basal ?? 0) : undefined
-  const segments = compatible
-    ? [{ label: 'Active', value: active, color: 'var(--health-coral, #d54f39)' },
-      { label: sampleBasal === undefined ? 'Estimated basal' : 'Basal', value: basal!, color: 'var(--health-violet, #9c5bb7)' },
-      ...(other ? [{ label: 'Unattributed', value: other, color: 'var(--health-blue, #627b96)' }] : [])]
-    : total === undefined ? [] : [{ label: 'Total burn', value: total, color: 'var(--health-blue, #627b96)' }]
-  const stops = segments.reduce<{ end: number; stops: string[] }>((result, segment) => {
-    const end = Math.min(100, result.end + segment.value / Math.max(goal, total ?? 0) * 100)
-    return { end, stops: [...result.stops, `${segment.color} ${result.end}% ${end}%`] }
-  }, { end: 0, stops: [] })
-  const missingTrack = `var(--daily-track) ${stops.end}% 100%`
-  const remaining = total === undefined ? undefined : Math.max(0, goal - total)
+/**
+ * Active calories only, the same figure the competition scores. Google Health reports a total that
+ * includes an estimated resting burn from your profile, even with no tracker, so it isn't shown here.
+ */
+function CalorieRing({ active, goal, onGoal }: { active?: number; goal: number; onGoal: (value: number) => void }) {
+  const progress = active === undefined ? 0 : Math.min(100, active / goal * 100)
+  const ring = `conic-gradient(var(--health-coral, #d54f39) 0% ${progress}%, var(--daily-track) ${progress}% 100%)`
+  const remaining = active === undefined ? undefined : Math.max(0, goal - active)
 
   return <Card className="feature-card daily-card">
     <h3><span className="daily-metric-icon daily-energy-icon"><Flame size={17} aria-hidden="true" /></span> Calories burned</h3>
     <div className="daily-calories">
-      <div className="daily-ring" style={{ background: `conic-gradient(${[...stops.stops, missingTrack].join(', ')})` }}>
+      <div className="daily-ring" style={{ background: ring }}>
         <div className="daily-ring-center">
-          <strong>{total === undefined ? '—' : number.format(total)}</strong>
+          <strong>{active === undefined ? '—' : number.format(active)}</strong>
           <span>of {number.format(goal)} kcal</span>
         </div>
       </div>
       <div className="daily-calorie-details">
-        <dl className="daily-legend">
-          {(compatible ? segments : [{ label: 'Active', value: active, color: 'var(--health-coral, #d54f39)' }]).map(segment =>
-            <div key={segment.label}>
-              <dt><i style={{ background: segment.color }} />{segment.label}</dt>
-              <dd>{segment.value === undefined ? '—' : `${number.format(segment.value)} kcal`}</dd>
-            </div>
-          )}
-        </dl>
-        <p>{remaining === undefined ? 'Total burn unavailable' : remaining ? `${number.format(remaining)} kcal to goal` : 'Goal reached'}</p>
-        {total !== undefined && !compatible && <p>Breakdown unavailable for this day.</p>}
+        <p>{remaining === undefined ? 'No active calories recorded for this day.' : remaining ? `${number.format(remaining)} kcal to goal` : 'Goal reached'}</p>
+        <p className="daily-calorie-note">Active calories from your tracker. Resting calories aren't counted.</p>
         <label className="daily-goal">Daily goal
           <InputNumber min={1} max={50000} precision={0} value={goal}
             onChange={value => { if (value !== null && value >= 1 && value <= 50000) onGoal(value) }} />
@@ -257,7 +240,6 @@ export default function DailyHealth({ records, date, earliest, today, username, 
   })
   const day = new Map(records.filter(record => record.date === date).map(record => [record.type, record]))
   const active = day.get('active-energy-burned')?.value
-  const total = day.get('total-calories')
   const sessions = day.get('sleep')?.value.sessions
   const steps = numeric(day.get('steps')?.value.countSum ?? day.get('steps')?.value.count)
   const distance = numeric(day.get('distance')?.value.millimetersSum)
@@ -282,8 +264,7 @@ export default function DailyHealth({ records, date, earliest, today, username, 
       {steps !== undefined && <span><strong>{number.format(steps)}</strong> steps</span>}
       {distance !== undefined && <span><strong>{number.format(distance / 1000000)}</strong> km</span>}
     </div>}
-    <CalorieRing active={numeric(active?.kcalSum ?? active?.calories)} total={numeric(total?.value.kcalSum)}
-      sampleBasal={total?.source === 'mock' ? numeric(total.value.basalKcal) : undefined} goal={goal}
+    <CalorieRing active={numeric(active?.kcalSum ?? active?.calories)} goal={goal}
       onGoal={value => { setGoal(value); localStorage.setItem(goalKey, String(value)) }} />
     <NightSleep key={date} sessions={Array.isArray(sessions) ? sessions : []} />
   </section>

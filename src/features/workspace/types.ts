@@ -6,7 +6,7 @@ export type ProfileDetails = {
   height_cm: number | null
   weight_kg: number | null
 }
-export type Account = ProfileDetails & { username: string; needs_username?: boolean }
+export type Account = ProfileDetails & { username: string; needs_username?: boolean; has_password?: boolean }
 export type FriendRequest = { id: number; username: string }
 export type FriendSummary = { username: string }
 export type HealthRecord = { date: string; type: string; value: Record<string, unknown>; source?: string }

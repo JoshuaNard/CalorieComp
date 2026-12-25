@@ -84,6 +84,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "login": env("LOGIN_THROTTLE_RATE", default="20/hour"),
         "signup": env("SIGNUP_THROTTLE_RATE", default="20/hour"),
+        "password": env("PASSWORD_THROTTLE_RATE", default="10/hour"),
     },
 }
 
