@@ -14,7 +14,7 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
       },
       devOptions: { enabled: true },
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png'],
       manifest: {
         name: 'CalorieComp',
         short_name: 'CalorieComp',
@@ -23,7 +23,12 @@ export default defineConfig({
         background_color: '#edf3f8',
         display: 'standalone',
         start_url: '/',
-        icons: [{ src: '/pwa-192.svg', sizes: '192x192', type: 'image/svg+xml' }],
+        icons: [
+          { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/pwa-192.svg', sizes: 'any', type: 'image/svg+xml' },
+        ],
       },
     }),
   ],

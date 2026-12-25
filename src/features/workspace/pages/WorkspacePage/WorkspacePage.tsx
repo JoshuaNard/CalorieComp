@@ -215,7 +215,8 @@ function WorkspacePage({ token, onSignOut }: Props) {
         onAdd={sendFriendRequest} onRespond={respondToRequest}/>
     </Modal>
     {modal === 'profile' && <ProfileModal account={account} token={token} onClose={() => setModal(null)}
-      onSave={updated => { setAccount(updated); setModal(null) }}/> }
+      onSave={updated => { setAccount(updated); setModal(null) }}
+      onPasswordSet={() => setAccount(current => current && { ...current, has_password: true })}/> }
     <div className="workspace-content">
       <Tabs activeKey={section} onChange={setSection} items={[
         { key: 'overview', label: 'Overview' },

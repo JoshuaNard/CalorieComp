@@ -110,7 +110,7 @@ class AccountApiTests(TestCase):
         }
         response = self.client.patch(reverse("current-user"), data, format="json")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"username": "jordan", "needs_username": False, **data})
+        self.assertEqual(response.json(), {"username": "jordan", "needs_username": False, "has_password": False, **data})
         self.assertEqual(self.client.get(reverse("current-user")).json(), response.json())
         response = self.client.patch(reverse("current-user"), {"weight_kg": None}, format="json")
         self.assertIsNone(response.json()["weight_kg"])
@@ -142,6 +142,38 @@ class AccountApiTests(TestCase):
         self.assertEqual(result.json()["username"], "jordan")
         self.assertFalse(result.json()["needs_username"])
         self.assertEqual(self.client.patch(reverse("current-user"), {"username": "another"}, format="json").status_code, 400)
+
+    def test_google_account_can_set_a_password_and_then_sign_in_with_it(self):
+        user = User.objects.create_user(username="maya")
+        GoogleAccount.objects.create(subject="google-maya", user=user)
+        self.client.force_authenticate(user)
+        self.assertFalse(self.client.get(reverse("current-user")).json()["has_password"])
+        hint = APIClient().post(reverse("api-login"), {"username": "maya", "password": "anything-long"}, format="json")
+        self.assertEqual(hint.status_code, 401)
+        self.assertIn("signs in with Google", hint.json()["error"])
+
+        short = self.client.post(reverse("set-password"), {"new_password": "short"}, format="json")
+        self.assertEqual(short.status_code, 400)
+        created = self.client.post(reverse("set-password"), {"new_password": "a-long-password"}, format="json")
+        self.assertEqual(created.json(), {"has_password": True})
+        self.assertTrue(self.client.get(reverse("current-user")).json()["has_password"])
+        login = APIClient().post(reverse("api-login"), {"username": "maya", "password": "a-long-password"}, format="json")
+        self.assertEqual(login.status_code, 200)
+
+    def test_changing_an_existing_password_requires_the_current_one(self):
+        user = User.objects.create_user(username="jordan", password="a-long-password")
+        self.client.force_authenticate(user)
+        missing = self.client.post(reverse("set-password"), {"new_password": "another-long-one"}, format="json")
+        wrong = self.client.post(reverse("set-password"), {"current_password": "nope", "new_password": "another-long-one"},
+                                 format="json")
+        self.assertEqual([missing.status_code, wrong.status_code], [400, 400])
+        changed = self.client.post(reverse("set-password"),
+                                   {"current_password": "a-long-password", "new_password": "another-long-one"}, format="json")
+        self.assertEqual(changed.status_code, 200)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("another-long-one"))
+        wrong_login = APIClient().post(reverse("api-login"), {"username": "jordan", "password": "bad"}, format="json")
+        self.assertEqual(wrong_login.json()["error"], "invalid username or password")
 
     def test_logout_revokes_token(self):
         user = User.objects.create_user(username="jordan", password="a-long-password")

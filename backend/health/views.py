@@ -6,6 +6,7 @@ import secrets
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
 from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.db import IntegrityError, transaction
@@ -105,6 +106,12 @@ def api_login(request):
     password = request.data.get("password", "")
     user = authenticate(request, username=username, password=password)
     if user is None:
+        google_only = get_user_model().objects.filter(
+            username=username, is_active=True, password__startswith=UNUSABLE_PASSWORD_PREFIX, googleaccount__isnull=False,
+        ).exists()
+        if google_only:
+            return Response({"error": "This account signs in with Google. Use Sign in with Google, then set a "
+                                      "password in your profile to sign in with it next time."}, status=401)
         return Response({"error": "invalid username or password"}, status=401)
     token, _ = Token.objects.get_or_create(user=user)
     return Response({"token": token.key, "username": user.username})

@@ -1,7 +1,7 @@
 from django.urls import path
 from .competition import competition
 from .checkins import checkins, checkin_detail, checkin_photo, workout_notifications
-from .profile import current_user
+from .profile import current_user, set_password
 from .social import friend_activity, friend_overview
 from .dashboard import dashboard_preferences, sync_metric
 
@@ -30,6 +30,7 @@ urlpatterns += [
     path("auth/google/start/", google_sign_in_start, name="google-sign-in-start"),
     path("auth/google/finish/", google_sign_in_finish, name="google-sign-in-finish"),
     path("auth/me/", current_user, name="current-user"),
+    path("auth/password/", set_password, name="set-password"),
     path("providers/google-health/connect/", google_health_connect, name="google-health-connect"),
     path("providers/google-health/callback/", google_health_callback, name="google-health-callback"),
     path("providers/google-health/status/", google_health_status, name="google-health-status"),

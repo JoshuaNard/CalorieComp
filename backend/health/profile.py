@@ -5,11 +5,14 @@ from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import GoogleAccount, UserProfile
+from .throttles import PasswordThrottle
+
+MIN_PASSWORD_LENGTH = 10
 
 
 class ProfileFields(serializers.Serializer):
@@ -31,6 +34,8 @@ def profile_data(user, profile, google_account):
     return {
         "username": user.username,
         "needs_username": bool(google_account and google_account.needs_username),
+        # Accounts created through Google sign-in start without one.
+        "has_password": user.has_usable_password(),
         "first_name": user.first_name,
         "last_name": user.last_name,
         "email": user.email,
@@ -77,3 +82,21 @@ def current_user(request):
             UserProfile.objects.update_or_create(user=user, defaults=personal_fields)
 
     return Response(profile_data(user, UserProfile.objects.filter(user=user).first(), google_account))
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@throttle_classes([PasswordThrottle])
+def set_password(request):
+    """Set a first password (for Google sign-in accounts) or change the current one."""
+    user = request.user
+    new_password = request.data.get("new_password", "")
+    if not isinstance(new_password, str) or len(new_password) < MIN_PASSWORD_LENGTH:
+        return Response({"error": f"Use at least {MIN_PASSWORD_LENGTH} characters for your password."}, status=400)
+    if user.has_usable_password():
+        current = request.data.get("current_password", "")
+        if not isinstance(current, str) or not user.check_password(current):
+            return Response({"error": "Your current password is incorrect."}, status=400)
+    user.set_password(new_password)
+    user.save(update_fields=["password"])
+    return Response({"has_password": True})

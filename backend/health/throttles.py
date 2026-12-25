@@ -1,4 +1,4 @@
-from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle, UserRateThrottle
 
 
 class LoginThrottle(SimpleRateThrottle):
@@ -21,3 +21,9 @@ class SignupThrottle(AnonRateThrottle):
     """Limit account creation and Google sign-in starts per client address."""
 
     scope = "signup"
+
+
+class PasswordThrottle(UserRateThrottle):
+    """Limit password changes per signed-in account, so a stolen session can't guess the current one."""
+
+    scope = "password"

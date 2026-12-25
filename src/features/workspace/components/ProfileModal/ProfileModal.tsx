@@ -1,4 +1,5 @@
 import { Avatar, Button, Card, Input, InputNumber, Modal } from 'antd'
+import { KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiRequest } from '@/shared/api/client'
@@ -12,10 +13,70 @@ type Props = {
   token: string
   onClose: () => void
   onSave: (account: Account) => void
+  /** Called when a password is set or changed, without closing the profile. */
+  onPasswordSet?: () => void
   setup?: boolean
 }
 
-function ProfileModal({ account, token, onClose, onSave, setup = false }: Props) {
+const MIN_PASSWORD_LENGTH = 10
+
+async function savePassword(token: string, newPassword: string, currentPassword?: string) {
+  await apiRequest('/auth/password/', token, {
+    method: 'POST',
+    body: JSON.stringify({ new_password: newPassword, ...(currentPassword !== undefined ? { current_password: currentPassword } : {}) }),
+  })
+}
+
+function PasswordSection({ account, token, onPasswordSet }: { account: Account; token: string; onPasswordSet?: () => void }) {
+  const [hasPassword, setHasPassword] = useState(account.has_password !== false)
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState('')
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    setSaved('')
+    try {
+      await savePassword(token, next, hasPassword ? current : undefined)
+      setSaved(hasPassword ? 'Password changed.' : `Password set. You can now sign in as @${account.username} with it, or keep using Google.`)
+      setHasPassword(true)
+      setCurrent('')
+      setNext('')
+      onPasswordSet?.()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not save your password.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="profile-password" aria-labelledby="profile-password-title">
+    <h3 id="profile-password-title"><KeyRound size={16} aria-hidden="true"/>{hasPassword ? 'Change password' : 'Set a password'}</h3>
+    {!hasPassword && <p className="personal-profile-note">You sign in with Google. Add a password to also sign in with your username.</p>}
+    {error && <StatusMessage kind="error">{error}</StatusMessage>}
+    {saved && <StatusMessage kind="success">{saved}</StatusMessage>}
+    <form className="personal-profile-form" onSubmit={submit}>
+      {/* Lets password managers save the new password against the right account. */}
+      <input type="text" name="username" autoComplete="username" value={account.username} readOnly hidden/>
+      {hasPassword && <label htmlFor="profile-current-password">Current password
+        <Input.Password id="profile-current-password" autoComplete="current-password" value={current} required disabled={busy}
+          onChange={event => setCurrent(event.target.value)}/>
+      </label>}
+      <label htmlFor="profile-new-password">{hasPassword ? 'New password' : 'Password'}
+        <Input.Password id="profile-new-password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} value={next} required disabled={busy}
+          onChange={event => setNext(event.target.value)}/>
+      </label>
+      <span className="personal-profile-note">Use at least {MIN_PASSWORD_LENGTH} characters.</span>
+      <Button htmlType="submit" loading={busy}>{hasPassword ? 'Change password' : 'Set password'}</Button>
+    </form>
+  </section>
+}
+
+function ProfileModal({ account, token, onClose, onSave, onPasswordSet, setup = false }: Props) {
   const [details, setDetails] = useState<ProfileDetails>({
     first_name: account.first_name ?? '',
     last_name: account.last_name ?? '',
@@ -25,6 +86,7 @@ function ProfileModal({ account, token, onClose, onSave, setup = false }: Props)
     weight_kg: account.weight_kg ?? null,
   })
   const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -33,6 +95,8 @@ function ProfileModal({ account, token, onClose, onSave, setup = false }: Props)
     setBusy(true)
     setError('')
     try {
+      // Save the optional password first, so a rejected password doesn't leave setup half done.
+      if (setup && password) await savePassword(token, password)
       const result = await apiRequest<Account>('/auth/me/', token, {
         method: 'PATCH', body: JSON.stringify(setup ? { ...details, username } : details),
       })
@@ -55,6 +119,13 @@ function ProfileModal({ account, token, onClose, onSave, setup = false }: Props)
         <Input id="profile-username" autoComplete="username" maxLength={150} value={username} required disabled={busy}
           onChange={event => setUsername(event.target.value)}/>
       </label>}
+      {setup && account.has_password === false && <label htmlFor="profile-setup-password">Password <span className="optional">(optional)</span>
+        <Input.Password id="profile-setup-password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} value={password} disabled={busy}
+          onChange={event => setPassword(event.target.value)}/>
+      </label>}
+      {setup && account.has_password === false && <span className="personal-profile-note">
+        Set one to also sign in with your username and password. You can add it later in your profile.
+      </span>}
       <div className="personal-profile-grid">
         <label htmlFor="profile-first-name">First name
           <Input id="profile-first-name" autoComplete="given-name" maxLength={150} value={details.first_name} disabled={busy}
@@ -105,6 +176,7 @@ function ProfileModal({ account, token, onClose, onSave, setup = false }: Props)
     okButtonProps={{ form: 'personal-profile-form', htmlType: 'submit' }} cancelButtonProps={{ disabled: busy }}
     mask={{ closable: !busy }} closable={!busy} keyboard={!busy}>
     {content}
+    <PasswordSection account={account} token={token} onPasswordSet={onPasswordSet}/>
   </Modal>
 }
 
