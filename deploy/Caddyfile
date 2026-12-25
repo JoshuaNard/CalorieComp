@@ -45,7 +45,18 @@
 		@shell path / /index.html /sw.js /registerSW.js /workout-notifications.js /manifest.webmanifest /deployment-id.txt
 		header @shell Cache-Control "no-cache"
 
-		try_files {path} /index.html
-		file_server
+		# A missing file such as /favicon.ico gets a 404, not the app page. Cloudflare caches
+		# responses for paths with file extensions, so serving the page there gets cached as the file.
+		# `route` keeps these steps in order; otherwise Caddy runs try_files first.
+		@missing_file {
+			path_regexp \.[A-Za-z0-9]+$
+			not file
+		}
+		route {
+			header @missing_file Cache-Control "no-store"
+			respond @missing_file "Not found" 404
+			try_files {path} /index.html
+			file_server
+		}
 	}
 }
