@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- CalorieComp's Caddy on 127.0.0.1:3002, using the Caddyfile from the active release. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.joshnardone.caloriecomp.web</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/opt/homebrew/bin/caddy</string>
+		<string>run</string>
+		<string>--config</string>
+		<string>__STATE__/current/deploy/Caddyfile</string>
+		<string>--adapter</string>
+		<string>caddyfile</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>CALORIECOMP_STATE</key>
+		<string>__STATE__</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>StandardOutPath</key>
+	<string>__STATE__/logs/web.log</string>
+	<key>StandardErrorPath</key>
+	<string>__STATE__/logs/web.error.log</string>
+</dict>
+</plist>

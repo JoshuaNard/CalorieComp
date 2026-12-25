@@ -27,7 +27,7 @@ PLUTIL = "/usr/bin/plutil"
 UV = "/opt/homebrew/bin/uv"
 LABEL_PREFIX = "com.joshnardone.caloriecomp"
 # Kept running by launchd and restarted on every release. The backup agent runs on a schedule.
-SERVICES = ("api", "watcher")
+SERVICES = ("api", "watcher", "web")
 SITE_URL = "http://127.0.0.1:3002"
 KEEP_RELEASES = 5
 RELEASE_ID = re.compile(r"[0-9]+-[0-9]+-[a-f0-9]{40}")

@@ -3,7 +3,7 @@
 CalorieComp runs on the Mac server the same way comp4960 does:
 
 - **Cloudflare Tunnel** serves your public domain over HTTPS and forwards it to Caddy.
-- **Caddy** serves the React app on `127.0.0.1:3002` and sends `/api/*` to Django.
+- **Caddy** (its own instance) serves the React app on `127.0.0.1:3002` and sends `/api/*` to Django.
 - **gunicorn** runs Django on `127.0.0.1:8001`, kept running by a **launchd** agent. A second agent runs the workout watcher, and a third backs up the database every night.
 - **PostgreSQL** (Homebrew) stores everything, including workout photos.
 - **GitHub Actions** deploys automatically. When CI passes on `main`, a runner on the Mac runs `deploy/deploy.py`. The script stages the release in `~/Sites/caloriecomp/releases/`, runs the migrations, switches `~/Sites/caloriecomp/current` to the new release and restarts the services. If the health check fails, it rolls back.
@@ -52,25 +52,11 @@ Deploys never create or change this file. Each release links to it.
 
 ### 4. Caddy
 
-Copy the site block from [`deploy/Caddyfile`](../deploy/Caddyfile) into the server's Caddyfile, next to comp4960's site, then reload:
-
-```bash
-caddy validate --config "$(brew --prefix)/etc/Caddyfile" && brew services restart caddy
-```
-
-The block reads the app from `{$HOME}/Sites/caloriecomp/current/dist`. If Caddy runs without `HOME` set, replace `{$HOME}` with your home folder.
+Nothing to set up. CalorieComp runs its own Caddy (`com.joshnardone.caloriecomp.web`), just as the josh-web-apps and beam sites run theirs. It uses [`deploy/Caddyfile`](../deploy/Caddyfile) from the active release, so Caddy changes ship and reload with each deploy. It listens only on `127.0.0.1:3002`, with its admin API off.
 
 ### 5. Cloudflare Tunnel
 
-Add a public hostname for CalorieComp to the tunnel you already run. In the Cloudflare dashboard, go to Zero Trust → Networks → Tunnels → your tunnel → Public Hostname, and point the hostname at `http://127.0.0.1:3002`. If your tunnel uses a config file, add an ingress rule instead, above the catch-all:
-
-```yaml
-ingress:
-  - hostname: caloriecomp.example.com
-    service: http://127.0.0.1:3002
-  # ...existing comp4960 rule and the final http_status:404 rule
-```
-
+The tunnel on this Mac is managed in the Cloudflare dashboard. Go to Zero Trust → Networks → Tunnels → your tunnel → Public Hostname, and add `caloriecomp.joshnardone.com` pointing at `http://127.0.0.1:3002`.
 Leave the Host header unchanged; don't set `httpHostHeader`, because Django checks it against `DJANGO_ALLOWED_HOSTS`. In the domain's SSL/TLS settings, turn on **Always Use HTTPS**.
 
 ### 6. GitHub Actions runner
@@ -99,13 +85,13 @@ While the OAuth app is in **Testing**:
 
 Merge to `main`. CI runs the tests and builds the frontend, and CD deploys that exact build to the Mac. Watch it under the repository's **Actions** tab.
 
-The first deploy loads the launchd agents (`com.joshnardone.caloriecomp.api`, `.watcher` and `.backup`). Later deploys reload any agent whose definition changed.
+The first deploy loads the launchd agents (`com.joshnardone.caloriecomp.api`, `.watcher`, `.web` and `.backup`). Later deploys reload any agent whose definition changed.
 
 ## Operating it
 
 | Task | Command (on the Mac) |
 | --- | --- |
-| Logs | `tail -f ~/Sites/caloriecomp/logs/api.error.log` (also `watcher.*`, `backup.*`) |
+| Logs | `tail -f ~/Sites/caloriecomp/logs/api.error.log` (also `watcher.*`, `web.*`, `backup.*`) |
 | Service status | `launchctl print gui/$(id -u)/com.joshnardone.caloriecomp.api \| grep state` |
 | Restart the API | `launchctl kickstart -k gui/$(id -u)/com.joshnardone.caloriecomp.api` |
 | Active release | `readlink ~/Sites/caloriecomp/current` |
