@@ -28,6 +28,11 @@
 .metric-error { color: #b83250; font-size: 13px; }
 @media(max-width: 480px) { .metric-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; } .metric-tile { padding: 10px; } .metric-heading h2 { font-size: 18px; } .metric-value { font-size: 23px; } }
 .metric-heading input { color: #66647a; border: 0; background: transparent; font: inherit; font-size: 12px; max-width: 132px; }
+@media (max-width: 600px) {
+  .metric-heading input { max-width: 170px; min-height: 36px; }
+  /* The dialog body already scrolls on phones; a second scroll area inside it is hard to use. */
+  .metric-customize, .metric-detail { max-height: none; overflow: visible; }
+}
 .metric-permission { display: block; color: #66647a; font-size: 10px; }
 .metric-chart-wrap { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-top: 2px; }
 .metric-chart-current { font-size: 23px; letter-spacing: -1px; font-variant-numeric: tabular-nums; }

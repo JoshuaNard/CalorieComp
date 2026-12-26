@@ -89,7 +89,7 @@
 @media (max-width: 600px) {
   .social-navigation { margin-bottom: 10px; gap: 5px; }
   .social-navigation .ant-segmented { font-size: 12px; padding: 3px; }
-  .social-navigation .ant-btn { height: 34px; }
+  .social-navigation .ant-btn { height: 40px; }
   .social-sharing { padding: 9px 10px; gap: 10px; margin-bottom: 12px; border-radius: 12px; }
   .social-sharing strong { font-size: 12px; }
   .social-sharing p { font-size: 11px; margin-top: 2px; }
@@ -114,7 +114,7 @@
   .social-workout-readings div { gap: 1px; }
   .social-workout-readings dd { font-size: 15px; }
   .social-overview { gap: 10px; }
-  .social-back { height: 32px; font-size: 12px; }
+  .social-back { height: 40px; font-size: 13px; }
   .social-profile-heading { gap: 8px; }
   .social-profile-heading .ant-avatar { width: 37px; height: 37px; }
   .social-profile-heading h2 { font-size: 18px; }
@@ -134,7 +134,7 @@
   .social-goal strong { font-size: 14px; }
   .social-daily { padding: 10px; border-radius: 14px; }
   .social-days { margin: 8px 0; gap: 3px; }
-  .social-days button { min-height: 34px; padding: 5px 2px; font-size: 10px; }
+  .social-days button { min-height: 40px; padding: 5px 2px; font-size: 11px; }
   .social-day-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
   .social-day-metrics > div { padding: 7px 5px; gap: 3px; }
   .social-day-metrics svg { width: 14px; height: 14px; }
