@@ -1,5 +1,13 @@
 export type ApiError = { error?: string }
 
+/** An error response from the API, with its HTTP status (401 means the sign-in is no longer valid). */
+export class ApiRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+    this.name = 'ApiRequestError'
+  }
+}
+
 export async function apiRequest<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers)
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
@@ -9,8 +17,8 @@ export async function apiRequest<T>(path: string, token?: string, options: Reque
   try {
     payload = response.status === 204 ? undefined : await response.json()
   } catch {
-    throw new Error(response.status === 413 ? 'The upload is too large.' : `The server returned an unexpected response (${response.status}).`)
+    throw new ApiRequestError(response.status === 413 ? 'The upload is too large.' : `The server returned an unexpected response (${response.status}).`, response.status)
   }
-  if (!response.ok) throw new Error((payload as ApiError | undefined)?.error ?? 'Something went wrong. Please try again.')
+  if (!response.ok) throw new ApiRequestError((payload as ApiError | undefined)?.error ?? 'Something went wrong. Please try again.', response.status)
   return payload as T
 }
