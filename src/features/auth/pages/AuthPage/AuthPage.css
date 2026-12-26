@@ -84,3 +84,6 @@
   .google-sign-in { margin-top: 12px; padding-top: 10px; }
   .account-setup-actions { margin-top: 12px; gap: 5px; }
 }
+
+.auth-legal { display: flex; justify-content: center; gap: 18px; margin-top: 16px; font-size: 13px; }
+.auth-legal a { color: var(--muted-foreground); }
