@@ -149,6 +149,10 @@ function AuthPage({ onAuthenticated }: Props) {
         </Button>
       </div>
     </Card>
+    <nav className="auth-legal" aria-label="Legal">
+      <a href="/privacy.html">Privacy Policy</a>
+      <a href="/terms.html">Terms of Service</a>
+    </nav>
   </main>
 }
 
