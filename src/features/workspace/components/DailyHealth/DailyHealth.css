@@ -154,7 +154,7 @@
   .daily-date h2 { font-size: 18px; }
   .daily-date small { font-size: 11px; }
   .daily-date-controls .ant-btn { width: 34px; height: 34px; padding: 0; }
-  .daily-date input { font-size: 12px; min-height: 32px; }
+  .daily-date input { min-height: 40px; }
   .daily-quick-stats > span { padding: 5px 8px; font-size: 12px; }
   .daily-card h3 { font-size: 15px; gap: 6px; }
   .daily-metric-icon { width: 26px; height: 26px; border-radius: 8px; }

@@ -78,13 +78,14 @@
   .competition-toolbar { margin-top: 0; gap: 6px; }
   .competition-period { font-size: 11px; gap: 5px; flex-wrap: wrap; }
   .competition-live-dot { width: 6px; height: 6px; }
-  .competition-actions { gap: 5px; }
+  .competition-actions { gap: 5px; flex-wrap: nowrap; }
+  .competition-actions .ant-btn { padding-inline: 10px; }
   .competition-actions .competition-action-label { display: none; }
   .competition-actions .competition-action-short { display: inline; }
-  .competition-actions .competition-refresh { width: 34px; min-width: 34px; padding: 0; }
+  .competition-actions .competition-refresh { width: 40px; min-width: 40px; padding: 0; }
   .competition-actions .ant-btn,
   .competition-board-heading .ant-btn,
-  .competition-section-heading .ant-btn { min-height: 34px; height: auto; padding: 5px 10px; font-size: 12px; }
+  .competition-section-heading .ant-btn { min-height: 40px; height: auto; padding: 6px 11px; font-size: 13px; }
   .competition-hero { grid-template-columns: minmax(0, 1fr) 108px; padding: 13px 14px; gap: 10px; border-radius: 19px; }
   .competition-hero-label { font-size: 11px; gap: 5px; }
   .competition-hero-label svg { width: 13px; height: 13px; }
@@ -123,7 +124,7 @@
   .competition-person small { font-size: 11px; }
   .competition-row-result { gap: 4px; }
   .competition-filters { gap: 4px; flex-wrap: nowrap; overflow-x: auto; margin: 10px 0; padding: 2px; scrollbar-width: thin; }
-  .competition-filters button { flex-shrink: 0; padding: 7px 9px; font-size: 11px; min-height: 32px; }
+  .competition-filters button { flex-shrink: 0; padding: 8px 11px; font-size: 12px; min-height: 38px; }
   .competition-scoring-note { margin-top: 10px; font-size: 11px; }
 }
 @media (max-width: 350px) {
@@ -184,6 +185,7 @@
   .competition-pace-row { grid-template-columns: minmax(56px, 1fr) repeat(var(--pace-days), minmax(32px, 1fr)); gap: 4px; }
   .competition-pace-cell { height: 30px; font-size: 10px; border-radius: 7px; }
   .competition-pace-name { font-size: 12px; }
+  .competition-pace-name button { min-height: 34px; width: 100%; text-align: left; }
 }
 /* Leaderboard rows open a competitor's week. */
 button.competition-row { width: 100%; border: 0; border-bottom: 1px solid #edf0f4; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; grid-template-columns: 24px 48px minmax(0, 1fr) minmax(90px, 120px) 16px; }
@@ -278,3 +280,9 @@ button.competition-row:focus-visible { outline: 2px solid #1762d2; outline-offse
   .competitor-day { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .competition-competitor { transition: none; } }
+
+/* Narrow phones: keep the toolbar on one line by showing Goals as an icon (its label stays for screen readers). */
+@media (max-width: 389px) {
+  .competition-actions .competition-action-short { display: none; }
+  .competition-actions .ant-btn { padding-inline: 9px; }
+}

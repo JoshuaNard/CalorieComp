@@ -222,7 +222,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
         { key: 'overview', label: 'Overview' },
         { key: 'competition', label: 'Competition' },
       ]}/>
-      <div className="workspace-overview-heading">
+      <div className="workspace-overview-heading workspace-page-title">
         <h1>{section === 'overview' ? 'Overview' : 'Competition'}</h1>
       </div>
       {message && <StatusMessage kind="success">{message}</StatusMessage>}

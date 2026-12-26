@@ -65,9 +65,11 @@
   .workspace-content { width: calc(100% - 20px); padding: 12px 0 28px; }
   .workspace-content h1 { font-size: 24px; }
   .workspace-content > .ant-tabs .ant-tabs-nav { margin-bottom: 9px; }
-  .workspace-content > .ant-tabs .ant-tabs-tab { padding: 7px 0 9px; font-size: 13px; }
-  .workspace-content > .ant-tabs .ant-tabs-tab + .ant-tabs-tab { margin-left: 20px; }
+  .workspace-content > .ant-tabs .ant-tabs-tab { padding: 12px 4px; font-size: 15px; font-weight: 600; }
+  .workspace-content > .ant-tabs .ant-tabs-tab + .ant-tabs-tab { margin-left: 22px; }
+  /* The tab already names the page, so its big title only takes up space on a phone. */
   .workspace-overview-heading { margin-bottom: 10px; gap: 8px; }
+  .workspace-page-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
   .workspace-health-section { margin-top: 24px; }
   .workspace-health-section h2#workspace-health-title { font-size: 20px; }
   .workspace-dashboard { gap: 10px; }
@@ -77,4 +79,5 @@
   .workspace-modal .ant-modal-header { margin-bottom: 8px; }
   .workspace-modal .ant-modal-body { max-height: calc(100dvh - 146px); overflow-y: auto; scrollbar-width: thin; }
   .friends-social-modal .ant-modal-body { max-height: calc(100dvh - 90px); }
+  .friends-social-modal.ant-modal .ant-modal-body { max-height: calc(100dvh - 90px); }
 }
