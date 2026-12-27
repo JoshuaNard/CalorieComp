@@ -57,6 +57,10 @@ class DeployTests(unittest.TestCase):
         for service in deploy.SERVICES:
             self.assertTrue((deploy.TEMPLATES / f"{deploy.label(service)}.plist").is_file())
 
+    def test_api_agent_disables_macos_fork_safety_for_gunicorn_workers(self):
+        rendered = deploy.render_agent(deploy.TEMPLATES / "com.joshnardone.caloriecomp.api.plist", Path("/Users/me/x"))
+        self.assertIn("<key>OBJC_DISABLE_INITIALIZE_FORK_SAFETY</key>\n\t\t<string>YES</string>", rendered)
+
     def test_install_agents_writes_changed_agents_and_reloads_them(self):
         calls = []
 
