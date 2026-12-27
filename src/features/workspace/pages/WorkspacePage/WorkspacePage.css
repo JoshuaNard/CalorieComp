@@ -43,6 +43,9 @@
   place-items: center;
   color: var(--muted-foreground);
 }
+.workspace-loading:has(.workspace-loading-actions) { place-content: center; gap: 14px; padding: 24px; text-align: center; }
+.workspace-loading p { margin: 0; }
+.workspace-loading-actions { display: flex; justify-content: center; gap: 8px; }
 
 @media (max-width: 860px) {
   .workspace-content { max-width: 680px; }

@@ -32,5 +32,6 @@ vi.stubGlobal('ResizeObserver', class implements ResizeObserver {
 afterEach(() => {
   cleanup()
   window.sessionStorage.clear()
+  window.localStorage.clear()
   vi.restoreAllMocks()
 })

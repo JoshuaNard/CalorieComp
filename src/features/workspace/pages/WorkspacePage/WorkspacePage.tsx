@@ -3,7 +3,7 @@ import MetricDashboard from '@/features/workspace/components/MetricDashboard/Met
 import CompetitionPanel from '@/features/workspace/components/CompetitionPanel/CompetitionPanel'
 import DailyHealth, { localHealthDate } from '@/features/workspace/components/DailyHealth/DailyHealth'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { apiRequest } from '@/shared/api/client'
+import { ApiRequestError, apiRequest } from '@/shared/api/client'
 import Brand from '@/shared/components/Brand/Brand'
 import '@/features/auth/pages/AuthPage/AuthPage.css'
 import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
@@ -36,6 +36,8 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const [account, setAccount] = useState<Account | null>(null)
   const [connected, setConnected] = useState(false)
   const [mockData, setMockData] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [friends, setFriends] = useState<FriendSummary[]>([])
   const [requests, setRequests] = useState<Requests>({ incoming: [], outgoing: [] })
   const [dashboardSections, setDashboardSections] = useState(['health'])
@@ -112,11 +114,14 @@ function WorkspacePage({ token, onSignOut }: Props) {
         importOnLoad.current = false
         void loadHealth(shouldImport ? healthPeriodRange(today, { days: 30, page: 0 }) : undefined)
       }
-    }).catch(() => {
-      if (active) onSignOut()
+    }).catch(caught => {
+      if (!active) return
+      // Only a rejected sign-in signs you out; no signal or a server hiccup offers a retry instead.
+      if (caught instanceof ApiRequestError && caught.status === 401) onSignOut()
+      else setLoadFailed(true)
     })
     return () => { active = false }
-  }, [token, onSignOut, loadHealth, today])
+  }, [token, onSignOut, loadHealth, today, loadAttempt])
 
   async function connectGoogleHealth() {
     setBusy(true)
@@ -183,6 +188,14 @@ function WorkspacePage({ token, onSignOut }: Props) {
     try { await apiRequest('/auth/logout/', token, { method: 'POST' }) } catch { /* Clear the local session if the API is unavailable. */ }
     onSignOut()
   }
+
+  if (!account && loadFailed) return <main className="workspace-loading" aria-label="Could not load your account">
+    <p>Couldn't reach CalorieComp. Check your connection and try again.</p>
+    <div className="workspace-loading-actions">
+      <Button type="primary" onClick={() => { setLoadFailed(false); setLoadAttempt(attempt => attempt + 1) }}>Try again</Button>
+      <Button type="text" onClick={onSignOut}>Sign out</Button>
+    </div>
+  </main>
 
   if (!account) return <main className="workspace-loading" aria-label="Loading account">Loading your space…</main>
 
