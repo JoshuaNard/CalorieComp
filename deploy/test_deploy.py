@@ -82,6 +82,60 @@ class DeployTests(unittest.TestCase):
         # Unchanged agents that are already loaded are left alone.
         self.assertTrue(all(command[1] == "print" for command in calls))
 
+    def test_reloading_a_changed_agent_waits_for_launchd_and_retries_bootstrap(self):
+        """launchctl bootout returns before the service is gone, so the first bootstrap can fail with 5."""
+        state = {"loaded": True, "prints_after_bootout": 3, "bootstrap_failures": 2}
+        calls = []
+
+        def fake_run(command, **kwargs):
+            calls.append(command[1])
+            if command[1] == "print":
+                if not state["loaded"] and state["prints_after_bootout"] > 0:
+                    state["prints_after_bootout"] -= 1
+                    return completed(returncode=0)  # launchd is still tearing it down
+                return completed(returncode=0 if state["loaded"] else 113)
+            if command[1] == "bootout":
+                state["loaded"] = False
+            if command[1] == "bootstrap":
+                if state["bootstrap_failures"]:
+                    state["bootstrap_failures"] -= 1
+                    return completed(returncode=5)
+                state["loaded"] = True
+            return completed()
+
+        agents = self.root / "LaunchAgents"
+        agents.mkdir()
+        (agents / "com.joshnardone.caloriecomp.api.plist").write_text("old")
+        with patch.object(deploy, "launch_agents", return_value=agents), \
+                patch.object(deploy.subprocess, "run", side_effect=fake_run), patch.object(deploy.time, "sleep"):
+            deploy.unload("com.joshnardone.caloriecomp.api")
+            deploy.bootstrap("com.joshnardone.caloriecomp.api", agents / "com.joshnardone.caloriecomp.api.plist")
+        self.assertTrue(state["loaded"])
+        self.assertEqual(calls.count("bootstrap"), 3)
+        self.assertEqual(calls[-1], "enable")
+
+    def test_restart_loads_a_service_that_is_not_loaded_before_kickstarting(self):
+        calls = []
+        loaded = set()
+
+        def fake_run(command, **kwargs):
+            calls.append(command)
+            if command[1] == "print":
+                name = command[2].rsplit("/", 1)[1]
+                return completed(returncode=0, stdout="state = running") if name in loaded else completed(returncode=113)
+            if command[1] == "bootstrap":
+                loaded.add(Path(command[3]).stem)
+            return completed()
+
+        with patch.object(deploy, "launch_agents", return_value=self.root), \
+                patch.object(deploy.subprocess, "run", side_effect=fake_run), patch.object(deploy.time, "sleep"):
+            deploy.restart_services(self.root)
+        for service in deploy.SERVICES:
+            self.assertIn(deploy.label(service), loaded)
+        bootstraps = [i for i, c in enumerate(calls) if c[1] == "bootstrap"]
+        kicks = [i for i, c in enumerate(calls) if c[1] == "kickstart"]
+        self.assertLess(bootstraps[0], kicks[0])
+
     def test_prune_keeps_newest_releases_and_the_active_ones(self):
         releases = self.root / "releases"
         releases.mkdir()

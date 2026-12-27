@@ -30,6 +30,7 @@ LABEL_PREFIX = "com.joshnardone.caloriecomp"
 SERVICES = ("api", "watcher", "web")
 SITE_URL = "http://127.0.0.1:3002"
 KEEP_RELEASES = 5
+BOOTSTRAP_ATTEMPTS = 10
 RELEASE_ID = re.compile(r"[0-9]+-[0-9]+-[a-f0-9]{40}")
 SOURCE = Path(__file__).resolve().parents[1]
 TEMPLATES = SOURCE / "deploy" / "launchd"
@@ -87,6 +88,32 @@ def is_loaded(name: str) -> bool:
     return status.returncode == 0
 
 
+def bootstrap(name: str, plist: Path) -> None:
+    """Load an agent, retrying while launchd finishes unloading a previous copy.
+
+    `launchctl bootout` returns before the service is gone; bootstrapping too soon fails with
+    "Bootstrap failed: 5: Input/output error".
+    """
+    for attempt in range(BOOTSTRAP_ATTEMPTS):
+        result = subprocess.run([LAUNCHCTL, "bootstrap", launchd_domain(), str(plist)],
+                                capture_output=True, text=True, check=False)
+        if result.returncode == 0 or is_loaded(name):
+            break
+        if attempt == BOOTSTRAP_ATTEMPTS - 1:
+            raise RuntimeError(f"launchctl could not load {name}: {(result.stderr or result.stdout).strip()}")
+        time.sleep(1)
+    run([LAUNCHCTL, "enable", f"{launchd_domain()}/{name}"])
+
+
+def unload(name: str) -> None:
+    """Unload an agent and wait until launchd has actually removed it."""
+    subprocess.run([LAUNCHCTL, "bootout", f"{launchd_domain()}/{name}"], capture_output=True, check=False)
+    for _ in range(BOOTSTRAP_ATTEMPTS * 4):
+        if not is_loaded(name):
+            return
+        time.sleep(0.25)
+
+
 def install_agents(state: Path) -> None:
     """Install or update the LaunchAgents from deploy/launchd, loading any that changed."""
     launch_agents().mkdir(parents=True, exist_ok=True)
@@ -100,15 +127,17 @@ def install_agents(state: Path) -> None:
             run([PLUTIL, "-lint", str(target)], capture_output=True)
         loaded = is_loaded(name)
         if changed and loaded:
-            run([LAUNCHCTL, "bootout", f"{launchd_domain()}/{name}"])
+            unload(name)
             loaded = False
         if not loaded:
-            run([LAUNCHCTL, "bootstrap", launchd_domain(), str(target)])
-            run([LAUNCHCTL, "enable", f"{launchd_domain()}/{name}"])
+            bootstrap(name, target)
 
 
 def restart_services(state: Path) -> None:
     for service in SERVICES:
+        # A service that isn't loaded (say, after a failed reload) can't be kickstarted; load it instead.
+        if not is_loaded(label(service)):
+            bootstrap(label(service), launch_agents() / f"{label(service)}.plist")
         run([LAUNCHCTL, "kickstart", "-k", f"{launchd_domain()}/{label(service)}"])
     for service in SERVICES:
         steady = 0
