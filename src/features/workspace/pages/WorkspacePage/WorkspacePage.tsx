@@ -15,6 +15,7 @@ import { HEALTH_HISTORY_DAYS, healthPeriodRange, shiftHealthDate } from '@/featu
 import type { HealthDateRange, HealthPeriod } from '@/features/workspace/components/HealthRecords/healthPeriod'
 import HealthRecords from '@/features/workspace/components/HealthRecords/HealthRecords'
 import WorkspaceHeader from '@/features/workspace/components/WorkspaceHeader/WorkspaceHeader'
+import { useTheme } from '@/shared/theme/ThemeProvider/ThemeProvider'
 import type { Account, FriendRequest, FriendSummary, HealthRecord } from '@/features/workspace/types'
 import '@/features/workspace/health-theme.css'
 import '@/features/workspace/pages/WorkspacePage/WorkspacePage.css'
@@ -34,6 +35,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const [view, setView] = useState<'Day' | 'Trends'>('Day')
   const [period, setPeriod] = useState<HealthPeriod>({ days: 7, page: 0 })
   const [account, setAccount] = useState<Account | null>(null)
+  const { setPreference: setThemePreference } = useTheme()
   const [connected, setConnected] = useState(false)
   const [mockData, setMockData] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -105,6 +107,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
     ]).then(([me, status, friendList, friendRequests]) => {
       if (!active) return
       setAccount(me)
+      if (me.theme) setThemePreference(me.theme)
       setConnected(status.connected)
       setMockData(status.mock_data === true)
       setFriends(friendList.friends)
@@ -121,7 +124,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       else setLoadFailed(true)
     })
     return () => { active = false }
-  }, [token, onSignOut, loadHealth, today, loadAttempt])
+  }, [token, onSignOut, loadHealth, today, loadAttempt, setThemePreference])
 
   async function connectGoogleHealth() {
     setBusy(true)
@@ -229,7 +232,8 @@ function WorkspacePage({ token, onSignOut }: Props) {
     </Modal>
     {modal === 'profile' && <ProfileModal account={account} token={token} onClose={() => setModal(null)}
       onSave={updated => { setAccount(updated); setModal(null) }}
-      onPasswordSet={() => setAccount(current => current && { ...current, has_password: true })}/> }
+      onPasswordSet={() => setAccount(current => current && { ...current, has_password: true })}
+      onThemeSaved={theme => setAccount(current => current && { ...current, theme })}/> }
     <div className="workspace-content">
       <Tabs activeKey={section} onChange={setSection} items={[
         { key: 'overview', label: 'Overview' },

@@ -1,3 +1,4 @@
+import type { ThemePreference } from '@/shared/theme/ThemeProvider/ThemeProvider'
 export type ProfileDetails = {
   first_name: string
   last_name: string
@@ -5,6 +6,7 @@ export type ProfileDetails = {
   birth_date: string | null
   height_cm: number | null
   weight_kg: number | null
+  theme?: ThemePreference
 }
 export type Account = ProfileDetails & { username: string; needs_username?: boolean; has_password?: boolean }
 export type FriendRequest = { id: number; username: string }

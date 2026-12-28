@@ -110,13 +110,26 @@ class AccountApiTests(TestCase):
         }
         response = self.client.patch(reverse("current-user"), data, format="json")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"username": "jordan", "needs_username": False, "has_password": False, **data})
+        self.assertEqual(response.json(), {
+            "username": "jordan", "needs_username": False, "has_password": False, "theme": "system", **data,
+        })
         self.assertEqual(self.client.get(reverse("current-user")).json(), response.json())
         response = self.client.patch(reverse("current-user"), {"weight_kg": None}, format="json")
         self.assertIsNone(response.json()["weight_kg"])
         self.assertEqual(response.json()["height_cm"], 178.5)
         self.client.force_authenticate(other)
         self.assertIsNone(self.client.get(reverse("current-user")).json()["birth_date"])
+
+    def test_theme_preference_is_saved_and_validated(self):
+        user = User.objects.create_user(username="jordan")
+        self.client.force_authenticate(user)
+        self.assertEqual(self.client.get(reverse("current-user")).json()["theme"], "system")
+        response = self.client.patch(reverse("current-user"), {"theme": "dark"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["theme"], "dark")
+        self.assertEqual(self.client.patch(reverse("current-user"), {"height_cm": 180}, format="json").json()["theme"], "dark")
+        self.assertEqual(self.client.patch(reverse("current-user"), {"theme": "neon"}, format="json").status_code, 400)
+        self.assertEqual(self.client.get(reverse("current-user")).json()["theme"], "dark")
 
     def test_invalid_profile_updates_preserve_existing_information(self):
         user = User.objects.create_user(username="jordan", first_name="Jordan")

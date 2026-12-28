@@ -1,15 +1,19 @@
-import { Avatar, Button, Card, Input, InputNumber, Modal } from 'antd'
-import { KeyRound } from 'lucide-react'
+import { Avatar, Button, Card, Input, InputNumber, Modal, Segmented } from 'antd'
+import { KeyRound, Monitor, Moon, Palette, Sun } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiRequest } from '@/shared/api/client'
 import Brand from '@/shared/components/Brand/Brand'
 import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
+import { useTheme } from '@/shared/theme/ThemeProvider/ThemeProvider'
+import type { ThemePreference } from '@/shared/theme/ThemeProvider/ThemeProvider'
 import type { Account, ProfileDetails } from '@/features/workspace/types'
 import './ProfileModal.css'
 
 type Props = {
   account: Account
+  /** Called when the theme is saved, without closing the profile. */
+  onThemeSaved?: (theme: ThemePreference) => void
   token: string
   onClose: () => void
   onSave: (account: Account) => void
@@ -76,7 +80,40 @@ function PasswordSection({ account, token, onPasswordSet }: { account: Account; 
   </section>
 }
 
-function ProfileModal({ account, token, onClose, onSave, onPasswordSet, setup = false }: Props) {
+const THEME_OPTIONS = [
+  { value: 'system', label: <span className="profile-theme-option"><Monitor size={15} aria-hidden="true"/>Device</span>, title: 'Match your device setting' },
+  { value: 'light', label: <span className="profile-theme-option"><Sun size={15} aria-hidden="true"/>Light</span>, title: 'Light' },
+  { value: 'dark', label: <span className="profile-theme-option"><Moon size={15} aria-hidden="true"/>Dark</span>, title: 'Dark' },
+]
+
+/** Applies the choice right away and saves it to the account, so it follows the user to other devices. */
+function AppearanceSection({ token, onSaved }: { token: string; onSaved: (theme: ThemePreference) => void }) {
+  const { preference, setPreference } = useTheme()
+  const [error, setError] = useState('')
+
+  async function choose(next: ThemePreference) {
+    const previous = preference
+    setPreference(next)
+    setError('')
+    try {
+      const result = await apiRequest<Account>('/auth/me/', token, { method: 'PATCH', body: JSON.stringify({ theme: next }) })
+      onSaved(result.theme ?? next)
+    } catch (caught) {
+      setPreference(previous)
+      setError(caught instanceof Error ? caught.message : 'Could not save your theme.')
+    }
+  }
+
+  return <section className="profile-appearance" aria-labelledby="profile-appearance-title">
+    <h3 id="profile-appearance-title"><Palette size={16} aria-hidden="true"/>Appearance</h3>
+    {error && <StatusMessage kind="error">{error}</StatusMessage>}
+    <Segmented block aria-labelledby="profile-appearance-title" options={THEME_OPTIONS} value={preference}
+      onChange={value => void choose(value as ThemePreference)}/>
+    <p className="personal-profile-note">Device follows your phone or computer's light and dark setting.</p>
+  </section>
+}
+
+function ProfileModal({ account, token, onClose, onSave, onPasswordSet, onThemeSaved, setup = false }: Props) {
   const [details, setDetails] = useState<ProfileDetails>({
     first_name: account.first_name ?? '',
     last_name: account.last_name ?? '',
@@ -176,6 +213,7 @@ function ProfileModal({ account, token, onClose, onSave, onPasswordSet, setup = 
     okButtonProps={{ form: 'personal-profile-form', htmlType: 'submit' }} cancelButtonProps={{ disabled: busy }}
     mask={{ closable: !busy }} closable={!busy} keyboard={!busy}>
     {content}
+    <AppearanceSection token={token} onSaved={theme => onThemeSaved?.(theme)}/>
     <PasswordSection account={account} token={token} onPasswordSet={onPasswordSet}/>
   </Modal>
 }

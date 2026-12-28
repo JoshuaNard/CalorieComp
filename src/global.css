@@ -15,6 +15,68 @@
   --sleep: #eee3fd;
   --health: #d7f2d9;
   --border: #dce5ed;
+
+  /* Semantic colors shared by the workspace screens. Dark values below. */
+  --surface: #fff;
+  --surface-2: #f6f7fa;
+  --surface-3: #edf0f5;
+  --line: #e1e6ee;
+  --line-strong: #cfd5e0;
+  --ink: #222838;
+  --ink-muted: #5f6a7c;
+  --ink-faint: #9aa3b3;
+  --focus: #1762d2;
+  --danger-ink: #b3261e;
+  --success-ink: #1d6b45;
+  --success-tint: #e4f4e9;
+  --violet-ink: #654ca4;
+  --violet-tint: #f4f0fc;
+  --violet-line: #e5dff0;
+  --avatar-bg: #e4e9fa;
+  --avatar-ink: #485c9b;
+  /* Dark panels (competition hero, camera) stay dark in both themes. */
+  --hero: #1d2232;
+  --hero-2: #242b3d;
+  --shadow-color: #18203610;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #11151d;
+  --foreground: #e6e9f2;
+  --card: #1b2130;
+  --card-foreground: #e6e9f2;
+  --primary: #8ab4f8;
+  --primary-foreground: #0b1e3d;
+  --secondary: #23415e;
+  --secondary-foreground: #cfe6f8;
+  --muted: #222939;
+  --muted-foreground: #a3acbd;
+  --accent: #1c3836;
+  --sleep: #2c2540;
+  --health: #1e3324;
+  --border: #30384a;
+
+  --surface: #1b2130;
+  --surface-2: #222939;
+  --surface-3: #2a3244;
+  --line: #30384a;
+  --line-strong: #444e63;
+  --ink: #e6e9f2;
+  --ink-muted: #a3acbd;
+  --ink-faint: #7a8396;
+  --focus: #8ab4f8;
+  --danger-ink: #f28b82;
+  --success-ink: #7fd3a2;
+  --success-tint: #1d3328;
+  --violet-ink: #c3adf5;
+  --violet-tint: #2a2440;
+  --violet-line: #3b3454;
+  --avatar-bg: #2c3554;
+  --avatar-ink: #b4c1f2;
+  --hero: #262d42;
+  --hero-2: #39425c;
+  --shadow-color: #00000040;
 }
 
 * { box-sizing: border-box; }
