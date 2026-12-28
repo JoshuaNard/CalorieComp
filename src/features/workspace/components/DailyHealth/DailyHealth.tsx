@@ -144,7 +144,7 @@ function NightSleep({ sessions }: { sessions: SleepSession[] }) {
           {Number.isFinite(nightMinutes) && nightMinutes > 0 && <span>Sleep window · {duration(nightMinutes)}</span>}
         </div>
         {sleepShare !== undefined && <div className="daily-sleep-orbit"
-          style={{ background: `conic-gradient(var(--health-violet, #9474d8) 0% ${sleepShare}%, #e8e1f5 ${sleepShare}% 100%)` }}>
+          style={{ background: `conic-gradient(var(--health-violet, #9474d8) 0% ${sleepShare}%, var(--violet-line) ${sleepShare}% 100%)` }}>
           <div><strong>{Math.round(sleepShare)}%</strong><span>of window asleep</span></div>
         </div>}
       </div>

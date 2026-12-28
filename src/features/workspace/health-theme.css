@@ -29,6 +29,34 @@
   --health-rose: #b96b91;
 }
 
+:root[data-theme='dark'] .workspace-health {
+  --health-surface: #1b2130;
+  --health-panel: #211f30;
+  --health-selected: #2e2747;
+  --health-border: #363250;
+  --health-ink: #e9e6f5;
+  --health-muted: #aaa8c2;
+  --health-accent: #b69aff;
+  --health-focus: #c8b6ff;
+  --health-summary: #262238;
+  --health-shadow: 0 10px 26px #0000004d;
+
+  --health-blue: #6fb3e0;
+  --health-blue-tint: #1b2d3d;
+  --health-blue-ink: #9ccdf0;
+  --health-teal: #4fbdb6;
+  --health-teal-tint: #19302f;
+  --health-teal-ink: #8fdad3;
+  --health-coral: #e08a63;
+  --health-coral-tint: #3a2620;
+  --health-coral-ink: #f3b597;
+  --health-violet: #b08ee6;
+  --health-violet-tint: #2a2440;
+  --health-violet-ink: #cdb8f7;
+  --health-indigo: #8a8ee0;
+  --health-rose: #d68aae;
+}
+
 .workspace-health :is(.daily-card, .health-chart).ant-card {
   color: var(--health-ink);
   background: var(--health-surface);
@@ -41,8 +69,8 @@
 .workspace-content :is(.workspace-overview-heading, .health-dashboard-heading) .ant-segmented {
   padding: 4px;
   border-radius: 999px;
-  background: #eee8f8;
-  color: #525671;
+  background: var(--violet-tint);
+  color: var(--ink-muted);
 }
 
 .workspace-content :is(.workspace-overview-heading, .health-dashboard-heading) .ant-segmented-item,

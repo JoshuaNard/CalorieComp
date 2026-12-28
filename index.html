@@ -9,6 +9,16 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>CalorieComp — Better, together</title>
+    <script>
+      // Apply the saved theme before the first paint, so dark mode doesn't flash light on load.
+      (function () {
+        var saved = localStorage.getItem('caloriecomp-theme')
+        var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+        if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#11151d')
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

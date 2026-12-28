@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { ThemeProvider } from '@/shared/theme/ThemeProvider/ThemeProvider'
 import ProfileModal from './ProfileModal'
 
 describe('ProfileModal', () => {
@@ -74,5 +75,26 @@ describe('ProfileModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Complete setup' }))
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual(['/api/auth/password/', '/api/auth/me/'])
+  })
+
+  it('switches to dark mode right away and saves it to the account', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(ok({ ...googleAccount, theme: 'dark' }))
+    vi.stubGlobal('fetch', fetchMock)
+    const onThemeSaved = vi.fn()
+    render(<ThemeProvider><ProfileModal account={googleAccount} token="user-token" onSave={vi.fn()} onClose={vi.fn()}
+      onThemeSaved={onThemeSaved}/></ThemeProvider>)
+    fireEvent.click(screen.getByText('Dark'))
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    await waitFor(() => expect(onThemeSaved).toHaveBeenCalledWith('dark'))
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/me/', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ theme: 'dark' }) }))
+    expect(window.localStorage.getItem('caloriecomp-theme')).toBe('dark')
+  })
+
+  it('goes back to the previous theme when saving it fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'Server unavailable.' }), { status: 500 })))
+    render(<ThemeProvider><ProfileModal account={googleAccount} token="user-token" onSave={vi.fn()} onClose={vi.fn()}/></ThemeProvider>)
+    fireEvent.click(screen.getByText('Dark'))
+    expect(await screen.findByText('Server unavailable.')).toBeInTheDocument()
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light')
   })
 })
