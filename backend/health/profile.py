@@ -23,6 +23,7 @@ class ProfileFields(serializers.Serializer):
     birth_date = serializers.DateField(allow_null=True, required=False)
     height_cm = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=Decimal("1"), max_value=Decimal("300"), allow_null=True, required=False)
     weight_kg = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=Decimal("1"), max_value=Decimal("999"), allow_null=True, required=False)
+    theme = serializers.ChoiceField(choices=UserProfile.Theme.choices, required=False)
 
     def validate_birth_date(self, value):
         if value is not None and value > timezone.localdate():
@@ -42,6 +43,7 @@ def profile_data(user, profile, google_account):
         "birth_date": profile.birth_date if profile else None,
         "height_cm": float(profile.height_cm) if profile and profile.height_cm is not None else None,
         "weight_kg": float(profile.weight_kg) if profile and profile.weight_kg is not None else None,
+        "theme": profile.theme if profile else UserProfile.Theme.SYSTEM,
     }
 
 
@@ -77,7 +79,7 @@ def current_user(request):
         if username is not None:
             google_account.needs_username = False
             google_account.save(update_fields=["needs_username"])
-        personal_fields = {key: values[key] for key in ("birth_date", "height_cm", "weight_kg") if key in values}
+        personal_fields = {key: values[key] for key in ("birth_date", "height_cm", "weight_kg", "theme") if key in values}
         if personal_fields:
             UserProfile.objects.update_or_create(user=user, defaults=personal_fields)
 
