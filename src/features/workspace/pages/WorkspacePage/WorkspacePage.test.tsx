@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { localHealthDate } from '@/features/workspace/components/DailyHealth/DailyHealth'
-import WorkspacePage from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
+import WorkspacePage, { competitionSyncMessage } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
 
 function response(data: unknown) {
   return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -154,5 +154,19 @@ describe('WorkspacePage', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })))
     render(<WorkspacePage token="expired-token" onSignOut={onSignOut}/>)
     await waitFor(() => expect(onSignOut).toHaveBeenCalledOnce())
+  })
+})
+
+describe('competitionSyncMessage', () => {
+  const base = { synced_records: 3, friends_synced: 0, friends_recent: 0, friends_failed: 0, friends_deferred: 0 }
+
+  it('counts friends that were synced now or moments ago', () => {
+    expect(competitionSyncMessage(base)).toBe('Synced your data.')
+    expect(competitionSyncMessage({ ...base, friends_synced: 1, friends_recent: 1 })).toBe('Synced your data and 2 friends.')
+  })
+
+  it('mentions friends that failed or will sync next time', () => {
+    expect(competitionSyncMessage({ ...base, friends_synced: 1, friends_failed: 1, friends_deferred: 2 }))
+      .toBe("Synced your data and 1 friend. Couldn't sync 1 friend. 2 more friends will sync next time.")
   })
 })

@@ -7,6 +7,7 @@ import { ApiRequestError, apiRequest } from '@/shared/api/client'
 import Brand from '@/shared/components/Brand/Brand'
 import '@/features/auth/pages/AuthPage/AuthPage.css'
 import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
+import PullToRefresh from '@/shared/components/PullToRefresh/PullToRefresh'
 import { disableWorkoutNotifications } from '@/features/workspace/components/WorkoutCheckIn/workoutNotifications'
 import ProfileModal from '@/features/workspace/components/ProfileModal/ProfileModal'
 import FriendsSocial from '@/features/workspace/components/FriendsSocial/FriendsSocial'
@@ -21,6 +22,25 @@ import '@/features/workspace/health-theme.css'
 import '@/features/workspace/pages/WorkspacePage/WorkspacePage.css'
 
 type Props = { token: string; onSignOut: () => void }
+type CompetitionSyncResult = {
+  synced_records: number
+  friends_synced: number
+  friends_recent: number
+  friends_failed: number
+  friends_deferred: number
+}
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+
+export function competitionSyncMessage(result: CompetitionSyncResult) {
+  const friends = result.friends_synced + result.friends_recent
+  return [
+    friends ? `Synced your data and ${plural(friends, 'friend')}.` : 'Synced your data.',
+    result.friends_failed ? `Couldn't sync ${plural(result.friends_failed, 'friend')}.` : '',
+    result.friends_deferred ? `${plural(result.friends_deferred, 'more friend')} will sync next time.` : '',
+  ].filter(Boolean).join(' ')
+}
+
 type Requests = { incoming: FriendRequest[]; outgoing: FriendRequest[] }
 
 function WorkspacePage({ token, onSignOut }: Props) {
@@ -85,6 +105,23 @@ function WorkspacePage({ token, onSignOut }: Props) {
       if (range) setBusy(false)
     }
   }, [today, token])
+
+  /** Syncs today and yesterday for the user and the competitors who share with them. */
+  const syncCompetition = useCallback(async () => {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const result = await apiRequest<CompetitionSyncResult>('/competition/sync/', token, { method: 'POST' })
+      await loadHealth()
+      setCompetitionRefresh(current => current + 1)
+      setMessage(competitionSyncMessage(result))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not sync the competition.')
+    } finally {
+      setBusy(false)
+    }
+  }, [loadHealth, token])
 
   useEffect(() => {
     const callbackStatus = new URLSearchParams(window.location.search).get('google_health')
@@ -218,10 +255,13 @@ function WorkspacePage({ token, onSignOut }: Props) {
     </Card>
   </main>
 
+  // Pulling to sync fetches the days that change, so it stays quick; the Sync button covers longer ranges.
+  const pullToSync = section === 'competition' ? syncCompetition : () => loadHealth({ start: shiftHealthDate(today, -1), end: today })
   const syncSelectedPeriod = () => loadHealth(view === 'Day' ? { start: date, end: date } : healthPeriodRange(today, period))
   const syncLabel = view === 'Day' ? (date === today ? 'Sync today' : 'Sync selected day') : period.page ? 'Sync selected dates' : `Sync last ${period.days} days`
 
   return <main className="workspace-page">
+    <PullToRefresh onRefresh={pullToSync} refreshing={busy} disabled={!connected || modal !== null}/>
     <WorkspaceHeader username={account.username} displayName={[account.first_name, account.last_name].filter(Boolean).join(' ')}
       incomingCount={requests.incoming.length} onOpenFriends={openFriends} onOpenProfile={() => setModal('profile')} onSignOut={signOut}/>
     <Modal title="Friends" className="workspace-modal friends-social-modal" width={850} open={modal === 'friends'} footer={null} onCancel={() => setModal(null)} destroyOnHidden>
@@ -246,7 +286,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
       {section === 'competition' && <CompetitionPanel token={token} username={account.username} friends={friends} mockData={mockData} syncing={busy}
         refreshVersion={competitionRefresh}
-        onSync={connected ? () => loadHealth(healthPeriodRange(today, { days: 7, page: 0 })) : undefined}/>}
+        onSync={connected ? syncCompetition : undefined}/>}
       {section === 'overview' && <MetricDashboard token={token} records={records} date={date} today={today} onRecords={mergeRecords} onSections={setDashboardSections} onDateChange={setDate}/>}
       {section === 'overview' && dashboardSections.includes('health') && <section className="workspace-health-section" aria-labelledby="workspace-health-title">
         <div className="workspace-overview-heading">

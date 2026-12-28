@@ -181,8 +181,8 @@ function CompetitionPanel({ token, username, friends, mockData, onSync, syncing,
       <div className="competition-period"><span className="competition-live-dot"/> Last 7 days {mockData && <span>· Sample data</span>} <span>·</span> {dateLabel(competition.start)} – {dateLabel(competition.end)}</div>
       <div className="competition-actions">
         <WorkoutCheckIn token={token} refreshVersion={refreshVersion} onPosted={() => { setFeedVersion(value => value + 1); void load() }}/>
-        <Button className="competition-refresh" icon={<RefreshCw size={16}/>} aria-label={onSync ? 'Sync competition week' : 'Refresh competition'} disabled={busy || syncing} loading={syncing}
-          onClick={() => onSync ? onSync() : load()}><span className="competition-action-label">{onSync ? 'Sync week' : 'Refresh'}</span></Button>
+        <Button className="competition-refresh" icon={<RefreshCw size={16}/>} aria-label={onSync ? 'Sync you and your competitors' : 'Refresh competition'} disabled={busy || syncing} loading={syncing}
+          onClick={() => onSync ? onSync() : load()}><span className="competition-action-label">{onSync ? 'Sync' : 'Refresh'}</span></Button>
         <Button aria-label="Goals & friends" icon={<Settings2 size={16}/>} disabled={busy || syncing} onClick={openSettings}><span className="competition-action-label">Goals & friends</span><span className="competition-action-short">Goals</span></Button>
         <Button aria-label="Customize competition" icon={<SlidersHorizontal size={16}/>} disabled={busy || syncing} onClick={() => setCustomizeOpen(true)}><span className="competition-action-label">Customize</span></Button>
       </div>
