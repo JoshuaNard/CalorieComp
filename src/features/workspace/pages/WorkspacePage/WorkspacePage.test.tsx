@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { localHealthDate } from '@/features/workspace/components/DailyHealth/DailyHealth'
-import WorkspacePage, { competitionSyncMessage } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
+import WorkspacePage, { AUTO_SYNC_MS, competitionSyncMessage } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
 
 function response(data: unknown) {
   return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -154,6 +154,58 @@ describe('WorkspacePage', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })))
     render(<WorkspacePage token="expired-token" onSignOut={onSignOut}/>)
     await waitFor(() => expect(onSignOut).toHaveBeenCalledOnce())
+  })
+})
+
+describe('automatic sync', () => {
+  function connectedWorkspace() {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input)
+      if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['health'], catalog: [] })
+      if (path.endsWith('/competition/sync/')) return response({ synced_records: 2, friends_synced: 1, friends_recent: 0, friends_failed: 0, friends_deferred: 0 })
+      if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
+      if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
+      if (path.includes('/health-data/?')) return response({ results: [] })
+      if (path.endsWith('/friends/')) return response({ friends: [] })
+      return response({ incoming: [], outgoing: [] })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const syncs = () => fetchMock.mock.calls.filter(([path]) => String(path) === '/api/competition/sync/').length
+    return syncs
+  }
+
+  function setVisibility(state: DocumentVisibilityState) {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: state })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+    setVisibility('visible')
+  })
+
+  it('syncs quietly on opening, then again every few minutes while on screen', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const syncs = connectedWorkspace()
+    render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
+    await waitFor(() => expect(syncs()).toBe(1))
+    expect(screen.queryByText(/Synced your data/)).not.toBeInTheDocument()
+    await act(async () => { await vi.advanceTimersByTimeAsync(AUTO_SYNC_MS - 60_000) })
+    expect(syncs()).toBe(1)
+    await act(async () => { await vi.advanceTimersByTimeAsync(90_000) })
+    expect(syncs()).toBe(2)
+  })
+
+  it('waits while the app is in the background and syncs on coming back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const syncs = connectedWorkspace()
+    render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
+    await waitFor(() => expect(syncs()).toBe(1))
+    setVisibility('hidden')
+    await act(async () => { await vi.advanceTimersByTimeAsync(AUTO_SYNC_MS * 2) })
+    expect(syncs()).toBe(1)
+    await act(async () => { setVisibility('visible') })
+    await waitFor(() => expect(syncs()).toBe(2))
   })
 })
 
