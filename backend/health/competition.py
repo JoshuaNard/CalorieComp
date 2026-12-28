@@ -1,8 +1,10 @@
+import logging
 from datetime import timedelta
+from time import monotonic
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -10,7 +12,10 @@ from rest_framework.response import Response
 
 from .models import CompetitionPreferences, GoogleAccount, GoogleHealthConnection, HealthRecord, WorkoutCheckIn
 from .friendships import accepted_friends
+from .services import recently_synced, sync_daily_health
 from .workouts import number, workout_minutes
+
+logger = logging.getLogger(__name__)
 
 
 GOAL_LIMITS = {
@@ -203,3 +208,55 @@ def competition(request):
         "participants": participants,
         "view": competition_view(preferences.view),
     })
+
+
+# Friends are synced one after another in the request, so stop starting new ones well before
+# the server's request timeout. Anyone left over is synced on a later refresh.
+FRIEND_SYNC_BUDGET_SECONDS = 60
+
+
+def sharing_competitors(user):
+    """Accepted friends the user competes with who share progress back and have Google Health linked."""
+    friend_ids = [friend.pk for friend in accepted_friends(user).values()]
+    preferences = CompetitionPreferences.objects.filter(user=user).first()
+    if preferences is None:
+        return []
+    selected = preferences.friends.filter(pk__in=friend_ids, google_health_connection__isnull=False)
+    sharing_ids = set(CompetitionPreferences.objects.filter(user__in=selected).filter(
+        Q(share_progress=True) | Q(share_extended_progress=True),
+    ).values_list("user_id", flat=True))
+    return [friend for friend in selected.order_by("pk") if friend.pk in sharing_ids]
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def competition_sync(request):
+    """Sync today and yesterday for the user and the competitors who share with them."""
+    error = workspace_access_error(request.user)
+    if error:
+        return Response({"error": error}, status=403)
+    end = timezone.localdate()
+    start = end - timedelta(days=1)
+    try:
+        synced_records = sync_daily_health(request.user, start, end)
+    except ValueError as exc:
+        return Response({"error": str(exc)}, status=400)
+    except Exception:
+        logger.warning("Competition sync failed for the signed-in account", exc_info=True)
+        return Response({"error": "The Google Health request failed. Check configuration and try again."}, status=502)
+
+    started = monotonic()
+    counts = {"friends_synced": 0, "friends_recent": 0, "friends_failed": 0, "friends_deferred": 0}
+    for friend in sharing_competitors(request.user):
+        if recently_synced(friend):
+            counts["friends_recent"] += 1
+        elif monotonic() - started > FRIEND_SYNC_BUDGET_SECONDS:
+            counts["friends_deferred"] += 1
+        else:
+            try:
+                sync_daily_health(friend, start, end)
+                counts["friends_synced"] += 1
+            except Exception as exc:
+                counts["friends_failed"] += 1
+                logger.warning("Competition sync failed for a competitor (%s)", type(exc).__name__)
+    return Response({"synced_records": synced_records, **counts})

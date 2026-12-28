@@ -1,11 +1,14 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from ..services import note_synced, recently_synced, sync_daily_health
 from ..models import CompetitionPreferences, Friendship, GoogleAccount, GoogleHealthConnection, HealthRecord, WorkoutCheckIn
 
 
@@ -111,3 +114,86 @@ class CompetitionTests(TestCase):
     def test_authentication_required(self):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get(self.url).status_code, 401)
+
+
+class CompetitionSyncTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        User = get_user_model()
+        self.user = User.objects.create_user(username="alex")
+        self.sharing = User.objects.create_user(username="jordan")
+        self.private = User.objects.create_user(username="sam")
+        self.unselected = User.objects.create_user(username="riley")
+        self.stranger = User.objects.create_user(username="maya")
+        for person in (self.user, self.sharing, self.private, self.unselected, self.stranger):
+            GoogleHealthConnection.objects.create(user=person, health_user_id=person.username, access_token_encrypted="unused")
+        for friend in (self.sharing, self.private, self.unselected):
+            Friendship.objects.create(requester=friend, recipient=self.user, status=Friendship.Status.ACCEPTED)
+        CompetitionPreferences.objects.create(user=self.sharing, share_progress=True)
+        CompetitionPreferences.objects.create(user=self.private, share_progress=False)
+        CompetitionPreferences.objects.create(user=self.unselected, share_extended_progress=True)
+        CompetitionPreferences.objects.create(user=self.stranger, share_progress=True)
+        preferences = CompetitionPreferences.objects.create(user=self.user)
+        preferences.friends.set([self.sharing, self.private, self.stranger])
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        self.url = reverse("competition-sync")
+
+    def synced_users(self, sync):
+        return [call.args[0].username for call in sync.call_args_list]
+
+    @patch("health.competition.sync_daily_health", return_value=4)
+    def test_syncs_the_user_and_only_competitors_who_share_back(self, sync):
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "synced_records": 4, "friends_synced": 1, "friends_recent": 0, "friends_failed": 0, "friends_deferred": 0,
+        })
+        self.assertEqual(self.synced_users(sync), ["alex", "jordan"])
+        today = timezone.localdate()
+        self.assertEqual(sync.call_args_list[0].args[1:], (today - timedelta(days=1), today))
+
+    @patch("health.competition.sync_daily_health", return_value=0)
+    def test_skips_competitors_synced_in_the_last_few_minutes(self, sync):
+        note_synced(self.sharing)
+        result = self.client.post(self.url).json()
+        self.assertEqual((result["friends_synced"], result["friends_recent"]), (0, 1))
+        self.assertEqual(self.synced_users(sync), ["alex"])
+
+    def test_a_real_sync_marks_the_user_as_recently_synced(self):
+        self.assertFalse(recently_synced(self.sharing))
+        with patch("health.services.authorized_credentials"), patch("health.services.daily_rollup", return_value=[]), \
+                patch("health.services.sleep_sessions", return_value=[]), patch("health.services.sync_exercise_sessions", return_value=0):
+            sync_daily_health(self.sharing, timezone.localdate(), timezone.localdate())
+        self.assertTrue(recently_synced(self.sharing))
+
+    @patch("health.competition.sync_daily_health")
+    def test_a_failing_competitor_does_not_fail_the_refresh(self, sync):
+        def fake_sync(user, *_):
+            if user == self.sharing:
+                raise RuntimeError("Google is down")
+            return 2
+        sync.side_effect = fake_sync
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual((response.json()["synced_records"], response.json()["friends_failed"]), (2, 1))
+
+    @patch("health.competition.sync_daily_health", side_effect=ValueError("Google Health connection expired; reconnect the account"))
+    def test_the_users_own_sync_error_is_reported(self, sync):
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("reconnect", response.json()["error"])
+        self.assertEqual(self.synced_users(sync), ["alex"])
+
+    @patch("health.competition.FRIEND_SYNC_BUDGET_SECONDS", -1)
+    @patch("health.competition.sync_daily_health", return_value=0)
+    def test_competitors_left_after_the_time_budget_wait_for_the_next_refresh(self, sync):
+        result = self.client.post(self.url).json()
+        self.assertEqual((result["friends_synced"], result["friends_deferred"]), (0, 1))
+        self.assertEqual(self.synced_users(sync), ["alex"])
+
+    def test_requires_sign_in_and_linked_health(self):
+        GoogleHealthConnection.objects.filter(user=self.user).delete()
+        self.assertEqual(self.client.post(self.url).status_code, 403)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.post(self.url).status_code, 401)

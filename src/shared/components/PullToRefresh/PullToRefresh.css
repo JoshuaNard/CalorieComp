@@ -1,0 +1,27 @@
+.pull-refresh {
+  position: fixed;
+  z-index: 900;
+  top: 8px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 6px 18px var(--shadow-color);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .15s;
+}
+.pull-refresh-visible { opacity: 1; }
+.pull-refresh svg { flex: none; color: var(--primary); }
+.pull-refresh-active svg { animation: pull-refresh-spin .9s linear infinite; }
+@keyframes pull-refresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .pull-refresh-active svg { animation: none; }
+}

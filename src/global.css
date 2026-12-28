@@ -89,6 +89,9 @@ button, input { font: inherit; }
   html, body { min-width: 0; }
 }
 
+/* The app's own pull-to-sync replaces the browser's pull-to-reload and bounce at the top of the page. */
+html, body { overscroll-behavior-y: none; }
+
 /* Faster taps on phones: no double-tap-to-zoom delay on buttons and links. Pinch zoom still works. */
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 
