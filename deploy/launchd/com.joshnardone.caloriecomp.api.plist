@@ -17,6 +17,12 @@
 		<string>127.0.0.1:8001</string>
 		<string>--workers</string>
 		<string>3</string>
+		<!-- Syncs spend most of their time waiting on Google. Threads let other requests run meanwhile
+		     instead of queueing behind them for a free worker. -->
+		<string>--worker-class</string>
+		<string>gthread</string>
+		<string>--threads</string>
+		<string>4</string>
 		<string>--timeout</string>
 		<!-- A Google Health sync makes many requests in a row and can take over a minute. -->
 		<string>180</string>

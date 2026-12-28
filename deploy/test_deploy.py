@@ -61,6 +61,11 @@ class DeployTests(unittest.TestCase):
         rendered = deploy.render_agent(deploy.TEMPLATES / "com.joshnardone.caloriecomp.api.plist", Path("/Users/me/x"))
         self.assertIn("<key>OBJC_DISABLE_INITIALIZE_FORK_SAFETY</key>\n\t\t<string>YES</string>", rendered)
 
+    def test_api_agent_runs_threaded_workers_so_syncs_do_not_block_other_requests(self):
+        rendered = deploy.render_agent(deploy.TEMPLATES / "com.joshnardone.caloriecomp.api.plist", Path("/Users/me/x"))
+        self.assertIn("<string>--worker-class</string>\n\t\t<string>gthread</string>", rendered)
+        self.assertIn("<string>--threads</string>\n\t\t<string>4</string>", rendered)
+
     def test_install_agents_writes_changed_agents_and_reloads_them(self):
         calls = []
 
