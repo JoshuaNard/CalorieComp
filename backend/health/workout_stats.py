@@ -10,7 +10,7 @@ from .models import Workout
 from .services import GOOGLE_API_BASE, heart_rate_readings
 from .workouts import number
 
-# The app asks about every minute, and a watch syncs less often than that.
+# A background sync skips numbers this new. Opening the workout always fetches them.
 FRESH_FOR = timedelta(seconds=30)
 # A watch can sync the last part of a workout a while after it ends.
 KEEP_UPDATING = timedelta(hours=3)

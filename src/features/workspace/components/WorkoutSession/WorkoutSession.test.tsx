@@ -14,13 +14,16 @@ const stats = {
 
 /** A small stand-in for the server, holding one workout. */
 function server(initial: Workout | null) {
-  const state = { workout: initial }
+  const state = { workout: initial, fetches: 0, statsFail: false }
   const calls: { path: string; body?: unknown }[] = []
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, options: RequestInit = {}) => {
     const path = String(input).replace('/api/workouts/', '')
     const workout = state.workout
     if (!options.method) return new Response(JSON.stringify({ active: workout?.ended_at ? null : workout, recent: workout?.ended_at ? [workout] : [] }))
-    if (path.endsWith('stats/')) return new Response(JSON.stringify({ ...workout, stats }))
+    if (path.endsWith('stats/')) {
+      state.fetches++
+      return new Response(JSON.stringify({ ...workout, stats: state.statsFail ? null : stats, stats_failed: state.statsFail }))
+    }
     calls.push({ path, body: options.body && JSON.parse(String(options.body)) })
     if (options.method === 'DELETE') { state.workout = null; return new Response(null, { status: 204 }) }
     const changes = path.endsWith('pause/') ? { paused_at: ago(0) }
@@ -52,6 +55,20 @@ describe('WorkoutSession', () => {
     for (const value of ['2,400', '180', '128', '151', '1.52']) expect(await screen.findByText(value)).toBeInTheDocument()
     expect(screen.getByText(/last heart rate 2 minutes ago/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /view workout/i })).not.toBeInTheDocument()
+  })
+
+  it('syncs every time it is opened, and says when that failed', async () => {
+    const { state } = server(running())
+    render(<WorkoutSession token="token"/>)
+    fireEvent.click(await button(/view workout/i))
+    expect(screen.getByText(/syncing/i)).toBeInTheDocument()
+    expect(await screen.findByText(/last heart rate/)).toBeInTheDocument()
+    expect(state.fetches).toBe(1)
+    fireEvent.click(await button('Close'))
+    state.statsFail = true
+    fireEvent.click(await button(/view workout/i))
+    expect(await screen.findByText(/couldn't sync just now/i)).toBeInTheDocument()
+    expect(state.fetches).toBe(2)
   })
 
   it('pauses, resumes, and posts on ending, with a way back', async () => {

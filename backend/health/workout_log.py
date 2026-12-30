@@ -14,7 +14,7 @@ from .checkins import MATCH_WINDOW, WORKOUT_TYPES, capture_time, normalize_photo
 from .competition import workspace_access_error
 from .models import GoogleHealthConnection, Workout, WorkoutCheckIn
 from .services import authorized_credentials
-from .workout_stats import is_fresh, refresh_stats
+from .workout_stats import refresh_stats
 
 logger = logging.getLogger(__name__)
 
@@ -231,14 +231,16 @@ def pause_workout(request, workout_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def workout_stats(request, workout_id):
-    """Fetch the latest numbers from the watch. If Google can't be reached, the last ones are returned."""
+    """Fetch the latest numbers from the watch. If Google can't be reached, the last ones are returned, marked as such."""
     workout = Workout.objects.filter(user=request.user, pk=workout_id).first()
     if workout is None:
         return not_found()
     connection = GoogleHealthConnection.objects.filter(user=request.user).first()
-    if connection and not is_fresh(workout):
+    failed = False
+    if connection:
         try:
             refresh_stats(workout, authorized_credentials(connection).token)
         except Exception as exc:
+            failed = True
             logger.warning("Workout stats failed (%s)", type(exc).__name__)
-    return Response(workout_data(workout))
+    return Response({**workout_data(workout), "stats_failed": failed})

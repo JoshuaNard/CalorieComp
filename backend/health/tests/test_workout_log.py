@@ -213,12 +213,14 @@ class WorkoutStatsTests(TestCase):
         self.assertEqual((stats["steps"], stats["calories"], stats["distance"]), (2400, 180.4, None))
         self.assertEqual((stats["heart_rate"]["latest"], stats["heart_rate"]["average"], stats["heart_rate"]["max"]), (120, 120, 150))
         self.assertEqual(post.call_args.kwargs["json"]["range"]["startTime"], self.start.isoformat())
+        # Asking again straight away still fetches, so opening the workout is never behind.
         calls = post.call_count
-        self.client.post(self.url)
-        self.assertEqual(post.call_count, calls)
+        self.assertFalse(self.client.post(self.url).json()["stats_failed"])
+        self.assertEqual(post.call_count, calls * 2)
 
     def test_keeps_the_last_numbers_when_google_fails(self, post, get, _):
         Workout.objects.update(stats={"steps": 10})
         post.side_effect = RuntimeError("down")
         response = self.client.post(self.url)
         self.assertEqual((response.status_code, response.json()["stats"]), (200, {"steps": 10}))
+        self.assertTrue(response.json()["stats_failed"])

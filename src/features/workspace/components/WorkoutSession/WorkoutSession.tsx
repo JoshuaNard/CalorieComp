@@ -9,7 +9,7 @@ import WorkoutEditor from './WorkoutEditor'
 import { canResume, elapsedLabel } from './workoutTimes'
 import './WorkoutSession.css'
 
-/** While the workout is open, ask for new numbers from the watch about this often. */
+/** Opening the workout fetches new numbers from the watch, then again about this often while it stays open. */
 const STATS_MS = 60 * 1000
 const SEEN_KEY = 'caloriecomp-seen-workout'
 const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
@@ -30,6 +30,8 @@ function WorkoutSession({ token, refreshVersion, onChange }: Props) {
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [fetching, setFetching] = useState(false)
+  const [fetchFailed, setFetchFailed] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const latestLoad = useRef(0)
   const isOpen = useRef(false)
@@ -66,14 +68,26 @@ function WorkoutSession({ token, refreshVersion, onChange }: Props) {
     let current = true
     const refresh = () => {
       if (document.visibilityState !== 'visible') return
+      setFetching(true)
       // Only the numbers: a pause or edit made meanwhile must not be undone.
-      apiRequest<Workout>(`/workouts/${id}/stats/`, token, { method: 'POST' })
-        .then(latest => { if (current) setWorkout(existing => existing?.id === id ? { ...existing, stats: latest.stats } : existing) })
-        .catch(() => {})
+      apiRequest<Workout & { stats_failed?: boolean }>(`/workouts/${id}/stats/`, token, { method: 'POST' })
+        .then(latest => {
+          if (!current) return
+          setWorkout(existing => existing?.id === id ? { ...existing, stats: latest.stats } : existing)
+          setFetchFailed(latest.stats_failed === true)
+        })
+        .catch(() => { if (current) setFetchFailed(true) })
+        .finally(() => { if (current) setFetching(false) })
     }
     refresh()
     const timer = setInterval(refresh, STATS_MS)
-    return () => { current = false; clearInterval(timer) }
+    // Coming back to the app with the workout open counts as opening it.
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      current = false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [open, id, ended, token])
 
   async function change(path: string, options: RequestInit = { method: 'POST' }) {
@@ -137,9 +151,8 @@ function WorkoutSession({ token, refreshVersion, onChange }: Props) {
             <dd>{value == null ? '–' : <>{format.format(value)} <small>{unit}</small></>}</dd>
           </div>)}
         </dl>
-        <p className="workout-session-note">{heart
-          ? `From your watch, last heart rate ${timeAgo(heart.latest_at)}.`
-          : 'Numbers appear once your watch syncs.'}</p>
+        <p className="workout-session-note" role="status">{fetching ? 'Syncing with your watch data…' : fetchFailed ? "Couldn't sync just now. Trying again in a minute."
+          : heart ? `From your watch, last heart rate ${timeAgo(heart.latest_at)}.` : 'Numbers appear once your watch syncs.'}</p>
         <div className="workout-session-actions">
           {ended ? <>
             {canResume(workout, now) && <Button size="large" icon={<Play size={16}/>} disabled={busy} onClick={() => change('resume/')}>Resume</Button>}
