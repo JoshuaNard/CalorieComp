@@ -9,7 +9,6 @@ from urllib.parse import urlencode
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
-from django.core.cache import cache
 from django.utils import timezone
 from google.auth.exceptions import RefreshError
 from google_auth_oauthlib.flow import Flow
@@ -458,21 +457,7 @@ def sync_daily_health(user, start_day: date, end_day: date) -> int:
                     defaults={"value": value, "source": "google_health"},
                 )
                 stored += 1
-    note_synced(user)
     return stored
-
-
-# A sync makes many Google requests, so one user isn't synced again within this window
-# when friends refresh the competition.
-RECENT_SYNC_SECONDS = 5 * 60
-
-
-def note_synced(user) -> None:
-    cache.set(f"health-sync:{user.pk}", True, RECENT_SYNC_SECONDS)
-
-
-def recently_synced(user) -> bool:
-    return cache.get(f"health-sync:{user.pk}") is not None
 
 
 def _camel_case(hyphenated: str) -> str:

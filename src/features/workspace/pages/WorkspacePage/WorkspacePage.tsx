@@ -22,25 +22,6 @@ import '@/features/workspace/health-theme.css'
 import '@/features/workspace/pages/WorkspacePage/WorkspacePage.css'
 
 type Props = { token: string; onSignOut: () => void }
-type CompetitionSyncResult = {
-  synced_records: number
-  friends_synced: number
-  friends_recent: number
-  friends_failed: number
-  friends_deferred: number
-}
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
-
-export function competitionSyncMessage(result: CompetitionSyncResult) {
-  const friends = result.friends_synced + result.friends_recent
-  return [
-    friends ? `Synced your data and ${plural(friends, 'friend')}.` : 'Synced your data.',
-    result.friends_failed ? `Couldn't sync ${plural(result.friends_failed, 'friend')}.` : '',
-    result.friends_deferred ? `${plural(result.friends_deferred, 'more friend')} will sync next time.` : '',
-  ].filter(Boolean).join(' ')
-}
-
 type Requests = { incoming: FriendRequest[]; outgoing: FriendRequest[] }
 
 /** While the app is open and on screen, sync about this often. */
@@ -113,52 +94,40 @@ function WorkspacePage({ token, onSignOut }: Props) {
     }
   }, [])
 
-  const loadHealth = useCallback(async (range?: HealthDateRange) => {
+  /** Loads stored records, syncing the given dates from Google first. A quiet sync shows no spinner, message or error. */
+  const loadHealth = useCallback(async (range?: HealthDateRange, { quiet = false } = {}) => {
     const load = async () => {
-      setError('')
-      setMessage('')
+      if (!quiet) {
+        setError('')
+        setMessage('')
+      }
       try {
         if (range) {
           const result = await apiRequest<{ synced_records: number }>('/providers/google-health/sync/', token, {
             method: 'POST', body: JSON.stringify(range),
           })
-          setMessage(`Synced ${result.synced_records} daily health records.`)
+          if (!quiet) setMessage(`Synced ${result.synced_records} daily health records.`)
         }
         await loadRecords()
         if (range) setCompetitionRefresh(current => current + 1)
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : 'Could not sync health data.')
+        if (!quiet) setError(caught instanceof Error ? caught.message : 'Could not sync health data.')
       }
     }
-    if (range) await runSync(load, false)
+    if (range) await runSync(load, quiet)
     else await load()
   }, [loadRecords, runSync, token])
 
-  /**
-   * Syncs today and yesterday for the user and the competitors who share with them.
-   * A quiet sync runs in the background: no spinner, message or error, and the next one retries.
-   */
-  const syncCompetition = useCallback(({ quiet = false } = {}) => runSync(async () => {
-    if (!quiet) {
-      setError('')
-      setMessage('')
-    }
-    try {
-      const result = await apiRequest<CompetitionSyncResult>('/competition/sync/', token, { method: 'POST' })
-      await loadRecords()
-      setCompetitionRefresh(current => current + 1)
-      if (!quiet) setMessage(competitionSyncMessage(result))
-    } catch (caught) {
-      if (!quiet) setError(caught instanceof Error ? caught.message : 'Could not sync the competition.')
-    }
-  }, quiet), [loadRecords, runSync, token])
+  /** Syncs the user's own data for today and yesterday, the days still changing. Friends' data isn't synced here. */
+  const syncRecent = useCallback((options?: { quiet?: boolean }) =>
+    loadHealth({ start: shiftHealthDate(today, -1), end: today }, options), [loadHealth, today])
 
   // Sync on opening the app, then every few minutes while it's on screen, and on coming back to it.
   useEffect(() => {
     if (!connected) return
     const syncIfDue = () => {
       if (document.visibilityState === 'visible' && Date.now() - lastSync.current >= AUTO_SYNC_MS) {
-        void syncCompetition({ quiet: true })
+        void syncRecent({ quiet: true })
       }
     }
     syncIfDue()
@@ -168,7 +137,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', syncIfDue)
     }
-  }, [connected, syncCompetition])
+  }, [connected, syncRecent])
 
   useEffect(() => {
     const callbackStatus = new URLSearchParams(window.location.search).get('google_health')
@@ -303,7 +272,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
   </main>
 
   // Pulling to sync fetches the days that change, so it stays quick; the Sync button covers longer ranges.
-  const pullToSync = section === 'competition' ? () => syncCompetition() : () => loadHealth({ start: shiftHealthDate(today, -1), end: today })
+  const pullToSync = () => syncRecent()
   const syncSelectedPeriod = () => loadHealth(view === 'Day' ? { start: date, end: date } : healthPeriodRange(today, period))
   const syncLabel = view === 'Day' ? (date === today ? 'Sync today' : 'Sync selected day') : period.page ? 'Sync selected dates' : `Sync last ${period.days} days`
 
@@ -333,7 +302,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
       {section === 'competition' && <CompetitionPanel token={token} username={account.username} friends={friends} mockData={mockData} syncing={busy}
         refreshVersion={competitionRefresh}
-        onSync={connected ? () => syncCompetition() : undefined}/>}
+        onSync={connected ? () => syncRecent() : undefined}/>}
       {section === 'overview' && <MetricDashboard token={token} records={records} date={date} today={today} onRecords={mergeRecords} onSections={setDashboardSections} onDateChange={setDate}/>}
       {section === 'overview' && dashboardSections.includes('health') && <section className="workspace-health-section" aria-labelledby="workspace-health-title">
         <div className="workspace-overview-heading">
