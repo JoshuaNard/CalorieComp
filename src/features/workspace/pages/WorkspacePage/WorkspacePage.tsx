@@ -36,7 +36,8 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const [friendBusy, setFriendBusy] = useState(false)
   const [friendMessage, setFriendMessage] = useState('')
   const [friendError, setFriendError] = useState('')
-  const [today] = useState(() => localHealthDate(new Date()))
+  // For display. Syncs read the date when they run, so they never use an old one.
+  const [today, setToday] = useState(() => localHealthDate(new Date()))
   const [date, setDate] = useState(today)
   const [view, setView] = useState<'Day' | 'Trends'>('Day')
   const [period, setPeriod] = useState<HealthPeriod>({ days: 7, page: 0 })
@@ -74,10 +75,11 @@ function WorkspacePage({ token, onSignOut }: Props) {
   }, [token])
 
   const loadRecords = useCallback(async () => {
-    const start = shiftHealthDate(today, 1 - HEALTH_HISTORY_DAYS)
-    const result = await apiRequest<{ results: HealthRecord[] }>(`/health-data/?start=${start}&end=${today}`, token)
+    const end = localHealthDate(new Date())
+    const start = shiftHealthDate(end, 1 - HEALTH_HISTORY_DAYS)
+    const result = await apiRequest<{ results: HealthRecord[] }>(`/health-data/?start=${start}&end=${end}`, token)
     setRecords(result.results)
-  }, [today, token])
+  }, [token])
 
   /** Runs one sync at a time. A quiet sync is skipped if another is running; any other waits for it first. */
   const runSync = useCallback(async (sync: () => Promise<void>, quiet: boolean) => {
@@ -120,7 +122,23 @@ function WorkspacePage({ token, onSignOut }: Props) {
 
   /** Syncs the user's own data since their last sync, and always today and yesterday. Friends' data isn't synced here. */
   const syncRecent = useCallback((options?: { quiet?: boolean }) =>
-    loadHealth({ end: today }, options), [loadHealth, today])
+    loadHealth({ end: localHealthDate(new Date()) }, options), [loadHealth])
+
+  // Move on to the new day when the app stays open past midnight, unless an older day is being viewed.
+  useEffect(() => {
+    const checkDay = () => {
+      const now = localHealthDate(new Date())
+      if (now === today) return
+      setToday(now)
+      setDate(current => current === today ? now : current)
+    }
+    const timer = setInterval(checkDay, AUTO_SYNC_CHECK_MS)
+    document.addEventListener('visibilitychange', checkDay)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', checkDay)
+    }
+  }, [today])
 
   // Sync on opening the app, then every few minutes while it's on screen, and on coming back to it.
   useEffect(() => {
@@ -168,7 +186,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       if (status.connected || status.mock_data) {
         const shouldImport = status.connected && importOnLoad.current
         importOnLoad.current = false
-        void loadHealth(shouldImport ? healthPeriodRange(today, { days: 30, page: 0 }) : undefined)
+        void loadHealth(shouldImport ? healthPeriodRange(localHealthDate(new Date()), { days: 30, page: 0 }) : undefined)
       }
     }).catch(caught => {
       if (!active) return
@@ -177,7 +195,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       else setLoadFailed(true)
     })
     return () => { active = false }
-  }, [token, onSignOut, loadHealth, today, loadAttempt, setThemePreference])
+  }, [token, onSignOut, loadHealth, loadAttempt, setThemePreference])
 
   async function connectGoogleHealth() {
     setBusy(true)

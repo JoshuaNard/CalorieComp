@@ -210,4 +210,22 @@ describe('automatic sync', () => {
     await act(async () => { setVisibility('visible') })
     await waitFor(() => expect(syncs()).toBe(2))
   })
+
+  it('syncs and shows the new day when the app stays open past midnight', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date(2026, 2, 10, 23, 58))
+    const syncs = connectedWorkspace()
+    render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
+    await waitFor(() => expect(syncs()).toBe(1))
+    const calls = () => vi.mocked(fetch).mock.calls as unknown as [string, RequestInit][]
+    const accountLoads = () => calls().filter(([path]) => path === '/api/auth/me/').length
+    const loadsBefore = accountLoads()
+    await act(async () => { await vi.advanceTimersByTimeAsync(AUTO_SYNC_MS + 60_000) })
+    await waitFor(() => expect(syncs()).toBe(2))
+    const ends = calls().filter(([path]) => path === '/api/providers/google-health/sync/').map(([, init]) => JSON.parse(String(init.body)).end)
+    expect(ends).toEqual(['2026-03-10', '2026-03-11'])
+    await waitFor(() => expect(calls().some(([path]) => path.includes('/health-data/?') && path.endsWith('end=2026-03-11'))).toBe(true))
+    expect(screen.getByRole('button', { name: /sync today/i })).toBeInTheDocument()
+    expect(accountLoads()).toBe(loadsBefore)
+  })
 })
