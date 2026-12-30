@@ -78,7 +78,7 @@
   .competition-toolbar { margin-top: 0; gap: 6px; }
   .competition-period { font-size: 11px; gap: 5px; flex-wrap: wrap; }
   .competition-live-dot { width: 6px; height: 6px; }
-  .competition-actions { gap: 5px; flex-wrap: nowrap; }
+  .competition-actions { gap: 5px; flex-wrap: wrap; }
   .competition-actions .ant-btn { padding-inline: 10px; }
   .competition-actions .competition-action-label { display: none; }
   .competition-actions .competition-action-short { display: inline; }

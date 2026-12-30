@@ -427,6 +427,7 @@ def catch_up_start(user, end_day: date) -> date:
 
 def sync_daily_health(user, start_day: date, end_day: date) -> int:
     from .workout_autoend import end_forgotten_workout
+    from .workout_stats import refresh_recent_stats
 
     if start_day > end_day:
         raise ValueError("start must be on or before end")
@@ -497,9 +498,10 @@ def sync_daily_health(user, start_day: date, end_day: date) -> int:
         connection.save(update_fields=["synced_through", "updated_at"])
     try:
         end_forgotten_workout(user, credentials.token)
+        refresh_recent_stats(user, credentials.token)
     except Exception as exc:
         # The health data is already stored, and the next sync checks the workout again.
-        logger.warning("Checking for a forgotten workout failed (%s)", type(exc).__name__)
+        logger.warning("Updating the timed workout failed (%s)", type(exc).__name__)
     return stored
 
 

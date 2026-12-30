@@ -15,7 +15,7 @@ import GoogleHealthCard from '@/features/workspace/components/GoogleHealthCard/G
 import { HEALTH_HISTORY_DAYS, healthPeriodRange, shiftHealthDate } from '@/features/workspace/components/HealthRecords/healthPeriod'
 import type { HealthDateRange, HealthPeriod } from '@/features/workspace/components/HealthRecords/healthPeriod'
 import HealthRecords from '@/features/workspace/components/HealthRecords/HealthRecords'
-import WorkoutTracker from '@/features/workspace/components/WorkoutTracker/WorkoutTracker'
+import WorkoutSession from '@/features/workspace/components/WorkoutSession/WorkoutSession'
 import WorkspaceHeader from '@/features/workspace/components/WorkspaceHeader/WorkspaceHeader'
 import { useTheme } from '@/shared/theme/ThemeProvider/ThemeProvider'
 import type { Account, FriendRequest, FriendSummary, HealthRecord } from '@/features/workspace/types'
@@ -319,9 +319,8 @@ function WorkspacePage({ token, onSignOut }: Props) {
       </div>
       {message && <StatusMessage kind="success">{message}</StatusMessage>}
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      <WorkoutTracker token={token} refreshVersion={competitionRefresh}/>
       {section === 'competition' && <CompetitionPanel token={token} username={account.username} friends={friends} mockData={mockData} syncing={busy}
-        refreshVersion={competitionRefresh}
+        refreshVersion={competitionRefresh} onWorkoutChange={() => setCompetitionRefresh(current => current + 1)}
         onSync={connected ? () => syncRecent() : undefined}/>}
       {section === 'overview' && <MetricDashboard token={token} records={records} date={date} today={today} onRecords={mergeRecords} onSections={setDashboardSections} onDateChange={setDate}/>}
       {section === 'overview' && dashboardSections.includes('health') && <section className="workspace-health-section" aria-labelledby="workspace-health-title">
@@ -343,6 +342,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
         <p className="privacy-note">Choose which goal totals and workout summaries you share with accepted friends in your competition and Friends settings.</p>
       </section>}
     </div>
+    <WorkoutSession token={token} refreshVersion={competitionRefresh} onChange={() => setCompetitionRefresh(current => current + 1)}/>
   </main>
 }
 

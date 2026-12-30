@@ -41,7 +41,7 @@ function preferencesOf(competition: Competition): Preferences {
   }
 }
 
-function CompetitionPanel({ token, username, friends, mockData, onSync, syncing, refreshVersion }: { token: string; username?: string; friends: FriendSummary[]; mockData?: boolean; onSync?: () => Promise<void>; syncing?: boolean; refreshVersion?: number }) {
+function CompetitionPanel({ token, username, friends, mockData, onSync, syncing, refreshVersion, onWorkoutChange }: { token: string; username?: string; friends: FriendSummary[]; mockData?: boolean; onSync?: () => Promise<void>; syncing?: boolean; refreshVersion?: number; onWorkoutChange?: () => void }) {
   const [competition, setCompetition] = useState<Competition | null>(null)
   const [draft, setDraft] = useState<Preferences | null>(null)
   const [selected, setSelected] = useState<MetricKey | 'overall'>('overall')
@@ -180,7 +180,7 @@ function CompetitionPanel({ token, username, friends, mockData, onSync, syncing,
     <div className="competition-toolbar">
       <div className="competition-period"><span className="competition-live-dot"/> Last 7 days {mockData && <span>· Sample data</span>} <span>·</span> {dateLabel(competition.start)} – {dateLabel(competition.end)}</div>
       <div className="competition-actions">
-        <WorkoutCheckIn token={token} refreshVersion={refreshVersion} onPosted={() => { setFeedVersion(value => value + 1); void load() }}/>
+        <WorkoutCheckIn token={token} refreshVersion={refreshVersion} onChange={() => { setFeedVersion(value => value + 1); void load(); onWorkoutChange?.() }}/>
         <Button className="competition-refresh" icon={<RefreshCw size={16}/>} aria-label={onSync ? 'Sync your data' : 'Refresh competition'} disabled={busy || syncing} loading={syncing}
           onClick={() => onSync ? onSync() : load()}><span className="competition-action-label">{onSync ? 'Sync' : 'Refresh'}</span></Button>
         <Button aria-label="Goals & friends" icon={<Settings2 size={16}/>} disabled={busy || syncing} onClick={openSettings}><span className="competition-action-label">Goals & friends</span><span className="competition-action-short">Goals</span></Button>

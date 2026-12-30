@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import WorkoutCheckIn from './WorkoutCheckIn'
 
@@ -7,11 +7,11 @@ afterEach(() => {
 })
 
 describe('WorkoutCheckIn', () => {
-  async function reachReview(recentWorkouts: unknown[] = []) {
-    const checkin = { id: 1, username: 'alex', started_at: '2026-12-19T12:00:00Z', date: '2026-12-19', type: 'WORKOUT', posted_at: null }
+  /** Takes both photos, to begin a workout or for one the watch recorded. */
+  async function takePhotos({ pending = [] as unknown[], recent = [] as unknown[] } = {}) {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, options?: RequestInit) => {
-      if (String(input).endsWith('/check-ins/') && !options?.method) return new Response(JSON.stringify({ pending: [], recent_workouts: recentWorkouts }), { status: 200 })
-      return new Response(JSON.stringify(checkin), { status: 200 })
+      if (String(input).endsWith('/check-ins/') && !options?.method) return new Response(JSON.stringify({ workout_in_progress: false, pending, recent_workouts: recent }), { status: 200 })
+      return new Response(JSON.stringify({ id: 1 }), { status: 200 })
     })
     const frontStop = vi.fn()
     const rearStop = vi.fn()
@@ -28,10 +28,10 @@ describe('WorkoutCheckIn', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(callback => callback(new Blob(['photo'], { type: 'image/jpeg' })))
     vi.stubGlobal('fetch', fetchMock)
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:photo'), revokeObjectURL: vi.fn() }))
-    const onPosted = vi.fn()
-    render(<WorkoutCheckIn token="token" onPosted={onPosted}/>)
+    const onChange = vi.fn()
+    render(<WorkoutCheckIn token="token" onChange={onChange}/>)
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/check-ins/', expect.anything()))
-    fireEvent.click(screen.getByRole('button', { name: 'Workout check-in' }))
+    if (!pending.length) fireEvent.click(screen.getByRole('button', { name: 'Begin workout' }))
     expect(await screen.findByRole('dialog', { name: 'Workout camera' })).toBeInTheDocument()
     expect(getUserMedia).toHaveBeenCalledWith(expect.objectContaining({
       audio: false, video: expect.objectContaining({ facingMode: { exact: 'user' } }),
@@ -45,49 +45,52 @@ describe('WorkoutCheckIn', () => {
       video: expect.objectContaining({ facingMode: { exact: 'environment' } }),
     }))
     fireEvent.click(workout)
-    expect(await screen.findByRole('dialog', { name: 'Review check-in' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: pending.length ? 'Review check-in' : 'Choose your workout' })).toBeInTheDocument()
     expect(rearStop).toHaveBeenCalledOnce()
-    const post = async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Post to friends' }))
-      await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/check-ins/1/', expect.objectContaining({ method: 'POST', body: expect.any(FormData) })))
-      const request = fetchMock.mock.calls.find(([path]) => path === '/api/check-ins/1/')?.[1]
-      await waitFor(() => expect(onPosted).toHaveBeenCalledOnce())
+    const dialog = within(screen.getByRole('dialog'))
+    const submit = async (button: string, path: string) => {
+      fireEvent.click(dialog.getByRole('button', { name: button }))
+      await waitFor(() => expect(onChange).toHaveBeenCalledOnce())
+      const request = fetchMock.mock.calls.find(([input, options]) => input === path && options?.method === 'POST')?.[1]
       return request!
     }
-    return { post }
+    return { submit, dialog }
   }
 
-  it('opens the front camera, captures it, switches to the rear camera and posts both photos with workout details', async () => {
-    const { post } = await reachReview()
+  async function choose(field: string, option: string | RegExp) {
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: field }))
+    fireEvent.click(await screen.findByText(option, { selector: '.ant-select-item-option-content' }))
+  }
+
+  it('takes both photos, then offers to begin once a workout is chosen', async () => {
+    const { submit, dialog } = await takePhotos()
     expect(screen.getByAltText('Captured workout')).toBeInTheDocument()
     expect(screen.getByAltText('Captured selfie')).toBeInTheDocument()
-    expect(screen.queryByRole('combobox', { name: 'Attach a synced workout' })).not.toBeInTheDocument()
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Duration in minutes' }), { target: { value: '40' } })
-    fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), { target: { value: ' Easy run ' } })
-    const request = await post()
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+    expect(dialog.queryByRole('button', { name: 'Begin workout' })).not.toBeInTheDocument()
+    await choose('Workout type', 'Walking')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), { target: { value: ' Lunch lap ' } })
+    const request = await submit('Begin workout', '/api/workouts/')
     const body = request.body as FormData
     expect((body.get('front') as File).name).toBe('front.jpg')
     expect((body.get('rear') as File).name).toBe('rear.jpg')
-    expect(body.get('minutes')).toBe('40')
-    expect(body.get('calories')).toBeNull()
-    expect(body.get('caption')).toBe('Easy run')
-    const taken = Date.parse(body.get('captured_at') as string)
-    expect(Date.now() - taken).toBeGreaterThanOrEqual(0)
-    expect(Date.now() - taken).toBeLessThan(60_000)
+    expect(body.get('type')).toBe('WALKING')
+    expect(body.get('caption')).toBe('Lunch lap')
+    expect(Date.now() - Date.parse(body.get('captured_at') as string)).toBeLessThan(60_000)
     expect((request.headers as Headers).has('Content-Type')).toBe(false)
+    // The workout view takes over while it runs.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Begin workout' })).not.toBeInTheDocument())
   })
 
-  it('attaches a recent synced workout and uses its recorded results', async () => {
-    const { post } = await reachReview([{ key: 'ride-key', started_at: '2026-12-19T10:00:00Z', type: 'BIKING', minutes: 60, calories: 500, distance: 20 }])
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Duration in minutes' }), { target: { value: '15' } })
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Attach a synced workout' }))
-    fireEvent.click(await screen.findByText(/^Cycling · .* · 60 min · 500 kcal · 20 km$/))
-    expect(await screen.findByText('From your synced workout')).toBeInTheDocument()
-    expect(screen.queryByRole('spinbutton', { name: 'Duration in minutes' })).not.toBeInTheDocument()
-    const body = (await post()).body as FormData
+  it('posts photos for a workout the watch recorded', async () => {
+    const checkin = { id: 1, username: 'alex', type: 'WORKOUT', date: '2026-12-19', started_at: '2026-12-19T12:00:00Z', posted_at: null }
+    const { submit } = await takePhotos({
+      pending: [checkin], recent: [{ key: 'ride-key', started_at: '2026-12-19T10:00:00Z', type: 'BIKING', minutes: 60, calories: 500, distance: 20 }],
+    })
+    await choose('Workout', /^Cycling · .* · 60 min · 500 kcal · 20 km$/)
+    const body = (await submit('Post to friends', '/api/check-ins/1/')).body as FormData
     expect(body.get('workout_key')).toBe('ride-key')
     expect(body.get('exercise_type')).toBe('BIKING')
-    expect(body.get('minutes')).toBeNull()
   })
 
   it('stops the live camera when the check-in is closed', async () => {
@@ -99,11 +102,10 @@ describe('WorkoutCheckIn', () => {
     vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(720)
     vi.spyOn(HTMLVideoElement.prototype, 'videoHeight', 'get').mockReturnValue(1280)
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, options?: RequestInit) => new Response(JSON.stringify(
-      String(input).endsWith('/check-ins/') && !options?.method ? { pending: [] } :
+      String(input).endsWith('/check-ins/') && !options?.method ? { pending: [{ id: 1, username: 'alex', type: 'WORKOUT', date: '2026-12-19', started_at: '2026-12-19T12:00:00Z', posted_at: null }] } :
         { id: 1, username: 'alex', type: 'WORKOUT', date: '2026-12-19', started_at: '2026-12-19T12:00:00Z', posted_at: null },
     ), { status: 200 })))
     render(<WorkoutCheckIn token="token"/>)
-    fireEvent.click(screen.getByRole('button', { name: 'Workout check-in' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Take selfie' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(stop).toHaveBeenCalledOnce())

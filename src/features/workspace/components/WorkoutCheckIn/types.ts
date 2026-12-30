@@ -4,6 +4,28 @@ export type WorkoutResults = {
   distance: number | null
 }
 
+/** A workout begun in the app. It is in progress until it has an end time. */
+export type Workout = {
+  id: number
+  type: string
+  started_at: string
+  ended_at: string | null
+  ended_by: 'user' | 'heart_rate' | null
+  paused_at: string | null
+  /** Total length of finished pauses. */
+  paused_seconds: number
+  stats: WorkoutStats | null
+}
+
+/** The latest numbers from the watch since the workout began; null where it has sent nothing. */
+export type WorkoutStats = {
+  steps: number | null
+  calories: number | null
+  distance: number | null
+  heart_rate: { latest: number; latest_at: string; average: number; max: number } | null
+  updated_at: string
+}
+
 export type CheckIn = {
   id: number
   username: string
@@ -16,7 +38,7 @@ export type CheckIn = {
   linked_workout?: boolean
   results?: WorkoutResults | null
   results_shared?: boolean
-  /** Synced results come from Google Health; manual ones were entered when posting. */
+  /** Synced results come from Google Health; manual ones were timed in the app or entered. */
   results_source?: 'synced' | 'manual' | null
   caption?: string
 }

@@ -1,9 +1,9 @@
 import { Button, Modal, Popconfirm, Select } from 'antd'
 import { useState } from 'react'
 import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
+import type { Workout } from '@/features/workspace/components/WorkoutCheckIn/types'
 import { WORKOUT_TYPES } from '@/features/workspace/components/WorkoutCheckIn/workoutDisplay'
 import { toField } from './workoutTimes'
-import type { Workout } from './workoutTimes'
 
 type Props = {
   workout: Workout

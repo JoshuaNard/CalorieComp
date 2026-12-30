@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
-from ..models import GoogleHealthConnection, Workout, WorkoutPushSubscription
+from ..models import GoogleHealthConnection, Workout, WorkoutCheckIn, WorkoutPushSubscription
 from ..services import sync_daily_health
 from ..workout_autoend import end_forgotten_workout, forgotten_end
 
@@ -97,8 +97,23 @@ class EndForgottenWorkoutTests(TestCase):
         self.assertIsNone(self.workout.ended_at)
 
     def test_ends_using_the_newest_resting_heart_rate(self):
-        self.assertEqual(end_forgotten_workout(self.user, "token"), self.workout)
+        checkin = WorkoutCheckIn.objects.create(user=self.user, workout=self.workout, started_at=self.start)
+        with patch("health.workout_autoend.notify_workout_ended") as notify, self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(end_forgotten_workout(self.user, "token"), self.workout)
         self.assert_ended()
+        checkin.refresh_from_db()
+        self.assertIsNotNone(checkin.posted_at)
+        notify.assert_called_once_with(self.user.pk, self.workout.pk)
+
+    def test_a_pause_ends_only_once_it_is_clearly_forgotten(self):
+        paused = timezone.now() - timedelta(minutes=50)
+        Workout.objects.update(paused_at=paused)
+        self.assertIsNone(end_forgotten_workout(self.user, "token"))
+        Workout.objects.update(started_at=self.start - timedelta(hours=3), paused_at=paused - timedelta(hours=2))
+        end_forgotten_workout(self.user, "token")
+        self.workout.refresh_from_db()
+        self.assertEqual(self.workout.ended_at, paused - timedelta(hours=2))
+        self.google.assert_not_called()
 
     def test_does_nothing_without_a_resting_heart_rate(self):
         self.resting = []
@@ -128,7 +143,9 @@ class EndForgottenWorkoutTests(TestCase):
         self.assertEqual(sync_daily_health(self.user, today, today), 0)
         self.assert_in_progress()
         self.google.side_effect = self.answer
-        sync_daily_health(self.user, today, today)
+        with patch("health.workout_stats.requests.post") as totals:
+            totals.return_value.json.return_value = {}
+            sync_daily_health(self.user, today, today)
         self.assert_ended()
 
     @patch("health.management.commands.watch_workouts.sync_exercise_sessions")

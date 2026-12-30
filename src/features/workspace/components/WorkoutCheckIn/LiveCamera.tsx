@@ -42,7 +42,8 @@ function LiveCamera({ side, frontPreview, onCapture }: Props) {
         const next = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: {
-            facingMode: { exact: side === 'front' ? 'user' : 'environment' },
+            // A computer's webcam has no direction, so local development accepts any camera.
+            facingMode: { [import.meta.env.MODE === 'development' ? 'ideal' : 'exact']: side === 'front' ? 'user' : 'environment' },
             width: { ideal: 1280 },
             height: { ideal: 720 },
           },

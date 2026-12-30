@@ -10,6 +10,21 @@ export const WORKOUT_TYPES = [
   { value: 'AEROBIC_WORKOUT', label: 'Aerobic workout' },
   { value: 'HIKING', label: 'Hiking' },
   { value: 'SWIMMING', label: 'Swimming' },
+  { value: 'WEIGHTLIFTING', label: 'Weightlifting' },
+  { value: 'BASKETBALL', label: 'Basketball' },
+  { value: 'SOCCER', label: 'Soccer' },
+  { value: 'TENNIS', label: 'Tennis' },
+  { value: 'VOLLEYBALL', label: 'Volleyball' },
+  { value: 'GOLF', label: 'Golf' },
+  { value: 'YOGA', label: 'Yoga' },
+  { value: 'PILATES', label: 'Pilates' },
+  { value: 'HIIT', label: 'HIIT' },
+  { value: 'DANCING', label: 'Dancing' },
+  { value: 'ROWING', label: 'Rowing' },
+  { value: 'ELLIPTICAL', label: 'Elliptical' },
+  { value: 'STAIRCLIMBER', label: 'Stair climber' },
+  { value: 'BOXING', label: 'Boxing' },
+  { value: 'MARTIAL_ARTS', label: 'Martial arts' },
 ]
 
 export function workoutName(type: string) {

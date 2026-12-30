@@ -2,7 +2,7 @@ from django.urls import path
 from .competition import competition
 from .checkins import checkins, checkin_detail, checkin_photo, workout_notifications
 from .profile import current_user, set_password
-from .workout_log import end_workout, resume_workout, workout_detail, workouts
+from .workout_log import end_workout, pause_workout, resume_workout, workout_detail, workout_stats, workouts
 from .social import friend_activity, friend_overview
 from .dashboard import dashboard_preferences, sync_metric
 
@@ -50,6 +50,8 @@ urlpatterns += [
     path("check-ins/<int:checkin_id>/photo/<str:side>/", checkin_photo, name="check-in-photo"),
     path("workouts/", workouts, name="workouts"),
     path("workouts/<int:workout_id>/", workout_detail, name="workout-detail"),
+    path("workouts/<int:workout_id>/stats/", workout_stats, name="workout-stats"),
+    path("workouts/<int:workout_id>/pause/", pause_workout, name="workout-pause"),
     path("workouts/<int:workout_id>/end/", end_workout, name="workout-end"),
     path("workouts/<int:workout_id>/resume/", resume_workout, name="workout-resume"),
     path("workout-notifications/", workout_notifications, name="workout-notifications"),

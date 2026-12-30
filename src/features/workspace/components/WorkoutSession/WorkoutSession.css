@@ -1,0 +1,32 @@
+/* Below the pull-to-refresh spinner (900) and dialogs (1000). */
+.workout-floating.ant-btn {
+  position: fixed;
+  z-index: 800;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  height: 48px;
+  padding-inline: 22px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px #0004;
+}
+.workout-floating-time { font-variant-numeric: tabular-nums; }
+/* Room to scroll the end of the page clear of the button. */
+.workspace-page:has(.workout-floating) .workspace-content { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+.workout-session { display: grid; gap: 14px; }
+.workout-session-clock { display: grid; justify-items: center; gap: 2px; padding: 16px; border-radius: 16px; background: var(--surface-2); color: var(--ink-muted); font-size: 13px; }
+.workout-session-clock strong { color: var(--ink); font-size: 46px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.workout-session-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.workout-session-stats > div { display: grid; gap: 2px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 13px; }
+.workout-session-stats dt { display: flex; align-items: center; gap: 6px; color: var(--ink-muted); font-size: 12px; }
+.workout-session-stats dd { margin: 0; color: var(--ink); font-size: 21px; font-weight: 700; }
+.workout-session-stats small { color: var(--ink-muted); font-size: 12px; font-weight: 500; }
+.workout-session-note { margin: 0; color: var(--ink-muted); font-size: 12px; text-align: center; }
+.workout-session-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.workout-editor { display: grid; gap: 12px; }
+.workout-editor label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; }
+/* 16px text keeps iPhones from zooming in when a field is tapped. */
+.workout-editor input { width: 100%; min-width: 0; height: 40px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 16px; }
+.workout-editor input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* The Select's own search field keeps its built-in look. */
+.workout-editor .ant-select input { height: auto; padding: 0; border: 0; }

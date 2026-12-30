@@ -7,7 +7,8 @@ from django.utils import timezone
 from .dashboard import CATALOG, read_points
 from .models import Workout
 from .services import heart_rate_readings
-from .workout_log import MAX_LENGTH, lock_user
+from .workout_log import MAX_LENGTH, end, lock_user
+from .workout_push import notify_workout_ended
 
 MINUTE = timedelta(minutes=1)
 # How long heart rate must stay near resting. Longer than a rest between sets.
@@ -19,6 +20,8 @@ RAISED = 35
 # A mild burst this short, like climbing stairs, doesn't restart the quiet period. A longer one, missing
 # readings, or any real effort such as another set does.
 MAX_INTERRUPTION = timedelta(minutes=3)
+# Resting is expected during a pause, so only a pause this long means the workout was forgotten.
+MAX_PAUSE = timedelta(hours=2)
 
 
 def minute_averages(readings: dict[datetime, int]) -> list[tuple[datetime, float]]:
@@ -76,7 +79,11 @@ def end_forgotten_workout(user, access_token) -> Workout | None:
     """End the user's workout in progress if heart rate shows it is over. Returns it if it ended."""
     workout = Workout.objects.filter(user=user, ended_at__isnull=True).first()
     now = timezone.now()
-    if workout is None or now - (workout.resumed_at or workout.started_at) < QUIET_PERIOD:
+    if workout is None:
+        return None
+    if workout.paused_at:
+        return save_end(workout, workout.paused_at) if now - workout.paused_at >= MAX_PAUSE else None
+    if now - (workout.resumed_at or workout.started_at) < QUIET_PERIOD:
         return None
     resting = resting_heart_rate(access_token, timezone.localdate())
     if resting is None:
@@ -87,15 +94,19 @@ def end_forgotten_workout(user, access_token) -> Workout | None:
     ended_at = forgotten_end(readings or {}, resting, workout.resumed_at)
     if ended_at is None or not workout.started_at < ended_at <= now:
         return None
+    return save_end(workout, ended_at)
+
+
+def save_end(workout, ended_at):
     with transaction.atomic():
-        lock_user(user)
-        # Skip it if the user ended, resumed or edited the workout while Google was answering.
+        lock_user(workout.user)
+        # Skip it if the user ended, paused, resumed or edited the workout while Google was answering.
         current = Workout.objects.filter(
             pk=workout.pk, ended_at__isnull=True, started_at=workout.started_at, resumed_at=workout.resumed_at,
+            paused_at=workout.paused_at,
         ).first()
         if current is None:
             return None
-        current.ended_at = ended_at
-        current.ended_by = Workout.EndedBy.HEART_RATE
-        current.save()
+        end(current, ended_at, Workout.EndedBy.HEART_RATE)
+        transaction.on_commit(lambda: notify_workout_ended(current.user_id, current.pk))
     return current

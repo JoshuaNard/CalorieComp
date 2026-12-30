@@ -30,7 +30,7 @@
 .checkin-review-main { display: block; width: 100%; aspect-ratio: 3/4; max-height: min(48dvh, 400px); object-fit: cover; }
 .checkin-review-inset { position: absolute; left: 12px; top: 12px; width: 27%; max-width: 115px; aspect-ratio: 3/4; object-fit: cover; border: 2px solid #fff; border-radius: 12px; box-shadow: 0 4px 14px #0004; }
 .checkin-type-field { display: grid; gap: 5px; font-size: 13px; font-weight: 600; margin-top: 12px; }
-.checkin-post-note { font-size: 12px; color: var(--muted-foreground); margin: 10px 0 0; }
+.checkin-post-note { font-size: 12px; color: var(--muted-foreground); margin: 28px 0 0; }
 .checkin-photo-pair { position: relative; overflow: hidden; border-radius: 13px; background: var(--surface-3); }
 .checkin-photo-pair .checkin-primary-photo { display: block; width: 100%; aspect-ratio: 4/5; max-height: 540px; object-fit: cover; }
 .checkin-photo-swap { position: absolute; top: 12px; left: 12px; width: 28%; max-width: 124px; aspect-ratio: 3/4; padding: 0; border: 2px solid white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 14px #0005; background: var(--hero); cursor: pointer; }
@@ -44,11 +44,5 @@
   .checkin-photo-swap { top: 9px; left: 9px; border-radius: 10px; }
 }
 .checkin-details { display: grid; gap: 10px; margin-top: 14px; }
-.checkin-details h3 { margin: 0; font-size: 15px; letter-spacing: -.2px; }
 .checkin-details .checkin-type-field { margin-top: 0; }
-.checkin-detail-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.checkin-detail-inputs label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; }
-.checkin-detail-inputs .ant-input-number { width: 100%; }
-.checkin-synced-results { display: grid; gap: 3px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--success-tint); color: var(--success-ink); font-size: 14px; font-weight: 650; }
-.checkin-synced-results strong { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
 .checkin-optional { font-weight: 500; font-size: 12px; color: var(--muted-foreground); margin-left: 4px; }

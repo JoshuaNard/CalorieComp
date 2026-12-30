@@ -76,6 +76,24 @@ def valid_keys(p256dh, auth):
 
 
 def notify_checkin(user_id, checkin_id):
+    send_notification(user_id, {
+        "title": "Workout check-in",
+        "body": "Capture your workout from both sides of the camera.",
+        "url": f"/?checkin={checkin_id}",
+        "tag": f"workout-checkin-{checkin_id}",
+    })
+
+
+def notify_workout_ended(user_id, workout_id):
+    send_notification(user_id, {
+        "title": "Workout ended",
+        "body": "It looked finished, so it was ended and posted. Open it to resume or edit.",
+        "url": "/",
+        "tag": f"workout-ended-{workout_id}",
+    })
+
+
+def send_notification(user_id, message):
     try:
         key = push_key()
     except (ValueError, TypeError):
@@ -84,12 +102,7 @@ def notify_checkin(user_id, checkin_id):
     if key is None or not settings.WEB_PUSH_SUBJECT:
         return
     private = encoded(key.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
-    payload = json.dumps({
-        "title": "Workout check-in",
-        "body": "Capture your workout from both sides of the camera.",
-        "url": f"/?checkin={checkin_id}",
-        "tag": f"workout-checkin-{checkin_id}",
-    })
+    payload = json.dumps(message)
     for subscription in WorkoutPushSubscription.objects.filter(user_id=user_id):
         if not valid_endpoint(subscription.endpoint):
             subscription.delete()
