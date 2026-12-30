@@ -9,7 +9,6 @@ from urllib.parse import urlencode
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
-from django.core.cache import cache
 from django.utils import timezone
 from google.auth.exceptions import RefreshError
 from google_auth_oauthlib.flow import Flow
@@ -395,6 +394,24 @@ def sync_exercise_sessions(user, access_token, start_day, end_day, *, record_emp
     return stored
 
 
+# The longest gap a catch-up sync fills, so one sync after a long break can't run too long.
+CATCH_UP_DAYS = 30
+
+
+def catch_up_start(user, end_day: date) -> date:
+    """The first day to sync so nothing since the last sync is missed: at least yesterday, at most 30 days."""
+    connection = GoogleHealthConnection.objects.filter(user=user).first()
+    last = connection.synced_through if connection else None
+    if last is None:
+        # Accounts synced before synced_through existed: their newest stored day is the best guess.
+        # Workouts don't count, because the workout watcher stores them without a full sync.
+        last = HealthRecord.objects.filter(user=user, source="google_health").exclude(
+            data_type="exercise",
+        ).order_by("-recorded_on").values_list("recorded_on", flat=True).first()
+    earliest = end_day - timedelta(days=CATCH_UP_DAYS - 1)
+    return max(earliest, min(last or earliest, end_day - timedelta(days=1)))
+
+
 def sync_daily_health(user, start_day: date, end_day: date) -> int:
     if start_day > end_day:
         raise ValueError("start must be on or before end")
@@ -405,6 +422,8 @@ def sync_daily_health(user, start_day: date, end_day: date) -> int:
     except GoogleHealthConnection.DoesNotExist as exc:
         raise ValueError("No Google Health account is connected") from exc
 
+    # Syncing a few days after a longer gap must not hide the days in between.
+    leaves_no_gap = start_day <= catch_up_start(user, end_day)
     credentials = authorized_credentials(connection)
     data_types = list(settings.GOOGLE_HEALTH_DATA_TYPES)
     if "active-energy-burned" in data_types and "total-calories" not in data_types:
@@ -458,21 +477,10 @@ def sync_daily_health(user, start_day: date, end_day: date) -> int:
                     defaults={"value": value, "source": "google_health"},
                 )
                 stored += 1
-    note_synced(user)
+    if leaves_no_gap and (connection.synced_through is None or end_day > connection.synced_through):
+        connection.synced_through = end_day
+        connection.save(update_fields=["synced_through", "updated_at"])
     return stored
-
-
-# A sync makes many Google requests, so one user isn't synced again within this window
-# when friends refresh the competition.
-RECENT_SYNC_SECONDS = 5 * 60
-
-
-def note_synced(user) -> None:
-    cache.set(f"health-sync:{user.pk}", True, RECENT_SYNC_SECONDS)
-
-
-def recently_synced(user) -> bool:
-    return cache.get(f"health-sync:{user.pk}") is not None
 
 
 def _camel_case(hyphenated: str) -> str:

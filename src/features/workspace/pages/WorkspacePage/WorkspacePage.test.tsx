@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { localHealthDate } from '@/features/workspace/components/DailyHealth/DailyHealth'
-import WorkspacePage, { AUTO_SYNC_MS, competitionSyncMessage } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
+import WorkspacePage, { AUTO_SYNC_MS } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
 
 function response(data: unknown) {
   return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -54,7 +54,10 @@ describe('WorkspacePage', () => {
     fireEvent.click(screen.getByText('Trends', { exact: true }))
     expect(screen.getByRole('button', { name: /sync last 7 days/i })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Steps trend' })).toBeInTheDocument()
-    expect(fetchMock).not.toHaveBeenCalledWith('/api/providers/google-health/sync/', expect.anything())
+    // Only the automatic sync on opening runs, catching up from the last sync; switching tabs doesn't sync.
+    const syncs = fetchMock.mock.calls.filter(([path]) => String(path) === '/api/providers/google-health/sync/')
+    expect(syncs).toHaveLength(1)
+    expect(JSON.parse(String((syncs[0] as unknown as [string, RequestInit])[1].body))).toEqual({ end: localHealthDate(new Date()) })
   }, 10000)
 
   it('opens friend management from the navbar without a dashboard friends card', async () => {
@@ -162,7 +165,7 @@ describe('automatic sync', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input)
       if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['health'], catalog: [] })
-      if (path.endsWith('/competition/sync/')) return response({ synced_records: 2, friends_synced: 1, friends_recent: 0, friends_failed: 0, friends_deferred: 0 })
+      if (path.endsWith('/providers/google-health/sync/')) return response({ synced_records: 2 })
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
       if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
       if (path.includes('/health-data/?')) return response({ results: [] })
@@ -170,7 +173,7 @@ describe('automatic sync', () => {
       return response({ incoming: [], outgoing: [] })
     })
     vi.stubGlobal('fetch', fetchMock)
-    const syncs = () => fetchMock.mock.calls.filter(([path]) => String(path) === '/api/competition/sync/').length
+    const syncs = () => fetchMock.mock.calls.filter(([path]) => String(path) === '/api/providers/google-health/sync/').length
     return syncs
   }
 
@@ -189,7 +192,7 @@ describe('automatic sync', () => {
     const syncs = connectedWorkspace()
     render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
     await waitFor(() => expect(syncs()).toBe(1))
-    expect(screen.queryByText(/Synced your data/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Synced .* records/)).not.toBeInTheDocument()
     await act(async () => { await vi.advanceTimersByTimeAsync(AUTO_SYNC_MS - 60_000) })
     expect(syncs()).toBe(1)
     await act(async () => { await vi.advanceTimersByTimeAsync(90_000) })
@@ -206,19 +209,5 @@ describe('automatic sync', () => {
     expect(syncs()).toBe(1)
     await act(async () => { setVisibility('visible') })
     await waitFor(() => expect(syncs()).toBe(2))
-  })
-})
-
-describe('competitionSyncMessage', () => {
-  const base = { synced_records: 3, friends_synced: 0, friends_recent: 0, friends_failed: 0, friends_deferred: 0 }
-
-  it('counts friends that were synced now or moments ago', () => {
-    expect(competitionSyncMessage(base)).toBe('Synced your data.')
-    expect(competitionSyncMessage({ ...base, friends_synced: 1, friends_recent: 1 })).toBe('Synced your data and 2 friends.')
-  })
-
-  it('mentions friends that failed or will sync next time', () => {
-    expect(competitionSyncMessage({ ...base, friends_synced: 1, friends_failed: 1, friends_deferred: 2 }))
-      .toBe("Synced your data and 1 friend. Couldn't sync 1 friend. 2 more friends will sync next time.")
   })
 })

@@ -30,6 +30,7 @@ from .services import (
     identity_for_access_token,
     save_connection,
     serialize_record,
+    catch_up_start,
     sync_daily_health,
 )
 
@@ -356,9 +357,13 @@ def google_health_status(request):
 @permission_classes([IsAuthenticated])
 @_api_errors
 def google_health_sync(request):
+    """Sync the given dates. Without a start, sync everything since the last sync."""
     try:
-        start_day = date.fromisoformat(request.data.get("start", ""))
         end_day = date.fromisoformat(request.data.get("end", ""))
+        start_day = (
+            date.fromisoformat(request.data["start"]) if "start" in request.data
+            else catch_up_start(request.user, end_day)
+        )
     except (TypeError, ValueError):
         return Response({"error": "start and end must use YYYY-MM-DD format"}, status=400)
     count = sync_daily_health(request.user, start_day, end_day)

@@ -57,6 +57,16 @@ class HealthDataApiTests(TestCase):
         self.assertEqual(response.json()["synced_records"], 4)
         sync.assert_called_once_with(self.user, date(2026, 1, 1), date(2026, 1, 3))
 
+    @patch("health.views.sync_daily_health", return_value=4)
+    def test_sync_without_a_start_catches_up_from_the_last_sync(self, sync):
+        GoogleHealthConnection.objects.create(
+            user=self.user, health_user_id="health-id", access_token_encrypted="unused", synced_through=date(2026, 1, 5),
+        )
+        response = self.client.post(reverse("google-health-sync"), {"end": "2026-01-09"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["start"], "2026-01-05")
+        sync.assert_called_once_with(self.user, date(2026, 1, 5), date(2026, 1, 9))
+
     def test_health_data_is_user_scoped_and_filterable(self):
         HealthRecord.objects.create(user=self.user, data_type="steps", recorded_on=date(2026, 1, 2), value={"countSum": "123"})
         HealthRecord.objects.create(user=self.other, data_type="steps", recorded_on=date(2026, 1, 2), value={"countSum": "999"})
