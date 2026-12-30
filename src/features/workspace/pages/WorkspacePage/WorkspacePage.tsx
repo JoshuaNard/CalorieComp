@@ -15,6 +15,7 @@ import GoogleHealthCard from '@/features/workspace/components/GoogleHealthCard/G
 import { HEALTH_HISTORY_DAYS, healthPeriodRange, shiftHealthDate } from '@/features/workspace/components/HealthRecords/healthPeriod'
 import type { HealthDateRange, HealthPeriod } from '@/features/workspace/components/HealthRecords/healthPeriod'
 import HealthRecords from '@/features/workspace/components/HealthRecords/HealthRecords'
+import WorkoutTracker from '@/features/workspace/components/WorkoutTracker/WorkoutTracker'
 import WorkspaceHeader from '@/features/workspace/components/WorkspaceHeader/WorkspaceHeader'
 import { useTheme } from '@/shared/theme/ThemeProvider/ThemeProvider'
 import type { Account, FriendRequest, FriendSummary, HealthRecord } from '@/features/workspace/types'
@@ -318,6 +319,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       </div>
       {message && <StatusMessage kind="success">{message}</StatusMessage>}
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
+      <WorkoutTracker token={token} refreshVersion={competitionRefresh}/>
       {section === 'competition' && <CompetitionPanel token={token} username={account.username} friends={friends} mockData={mockData} syncing={busy}
         refreshVersion={competitionRefresh}
         onSync={connected ? () => syncRecent() : undefined}/>}
