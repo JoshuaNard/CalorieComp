@@ -370,6 +370,21 @@ def google_health_sync(request):
     return Response({"synced_records": count, "start": start_day, "end": end_day})
 
 
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@_api_errors
+def competition_sync(request):
+    """For installed apps from before December 30, 2026, which still sync here. Only the user's own data is synced.
+
+    Remove once everyone's app has updated.
+    """
+    end_day = timezone.localdate()
+    count = sync_daily_health(request.user, catch_up_start(request.user, end_day), end_day)
+    return Response({
+        "synced_records": count, "friends_synced": 0, "friends_recent": 0, "friends_failed": 0, "friends_deferred": 0,
+    })
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def health_data(request):
