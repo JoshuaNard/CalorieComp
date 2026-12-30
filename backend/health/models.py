@@ -145,6 +145,34 @@ class WorkoutCheckIn(models.Model):
         ordering = ("-started_at", "-pk")
 
 
+class Workout(TimestampedModel):
+    """A workout the user began in the app. It is in progress until ended_at is set."""
+
+    class EndedBy(models.TextChoices):
+        USER = "user", "User"
+        HEART_RATE = "heart_rate", "Heart rate"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="workouts")
+    exercise_type = models.CharField(max_length=80, default="WORKOUT")
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True, blank=True)
+    ended_by = models.CharField(max_length=12, choices=EndedBy.choices, blank=True, default="")
+    # Heart rate from before this can't end the workout, or resuming would just end it again.
+    resumed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user",), condition=models.Q(ended_at__isnull=True), name="one_workout_in_progress_per_user",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(ended_at__isnull=True) | models.Q(ended_at__gt=models.F("started_at")),
+                name="workout_ends_after_it_starts",
+            ),
+        ]
+        ordering = ("-started_at", "-pk")
+
+
 class WorkoutPushSubscription(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     endpoint = models.CharField(max_length=2048, unique=True)
