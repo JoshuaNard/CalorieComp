@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import logging
 from bisect import bisect_left
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import urlencode
@@ -14,6 +15,8 @@ from google.auth.exceptions import RefreshError
 from google_auth_oauthlib.flow import Flow
 
 from .models import GoogleHealthConnection, HealthRecord
+
+logger = logging.getLogger(__name__)
 
 GOOGLE_AUTH_URI = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
@@ -280,16 +283,8 @@ def _timestamp(value):
     return parsed if parsed.tzinfo is not None else None
 
 
-def _sleep_stage_heart_rate(access_token: str, session: dict) -> None:
-    stages = session.get("stages")
-    if not stages or session.get("metadata", {}).get("processed") is False:
-        return
-    interval = session.get("interval", {})
-    start = _timestamp(interval.get("startTime"))
-    end = _timestamp(interval.get("endTime"))
-    if start is None or end is None or not timedelta(0) < end - start <= timedelta(days=1):
-        return
-
+def heart_rate_readings(access_token: str, start: datetime, end: datetime, *, page_size: int | None = None) -> dict[datetime, int] | None:
+    """Heart rate by time from the user's wearables, or None if Google doesn't allow or offer it."""
     params = {
         "filter": (
             f'heart_rate.sample_time.physical_time >= "{start.isoformat()}" AND '
@@ -297,13 +292,15 @@ def _sleep_stage_heart_rate(access_token: str, session: dict) -> None:
         ),
         "dataSourceFamily": "users/me/dataSourceFamilies/google-wearables",
     }
+    if page_size:
+        params["pageSize"] = page_size
     headers = {"Authorization": f"Bearer {access_token}", "Accept": "application/json"}
     url = f"{GOOGLE_API_BASE}/users/me/dataTypes/heart-rate/dataPoints"
     readings = {}
     while True:
         response = requests.get(url, headers=headers, params=params, timeout=30)
         if response.status_code in (403, 404):
-            return
+            return None
         response.raise_for_status()
         body = response.json()
         for point in body.get("dataPoints", []):
@@ -320,7 +317,23 @@ def _sleep_stage_heart_rate(access_token: str, session: dict) -> None:
         params = {**params, "pageToken": page_token}
 
     # Discard conflicting samples from the same instant rather than counting both.
-    times = sorted(timestamp for timestamp, readings_at_time in readings.items() if len(readings_at_time) == 1)
+    return {timestamp: next(iter(values)) for timestamp, values in readings.items() if len(values) == 1}
+
+
+def _sleep_stage_heart_rate(access_token: str, session: dict) -> None:
+    stages = session.get("stages")
+    if not stages or session.get("metadata", {}).get("processed") is False:
+        return
+    interval = session.get("interval", {})
+    start = _timestamp(interval.get("startTime"))
+    end = _timestamp(interval.get("endTime"))
+    if start is None or end is None or not timedelta(0) < end - start <= timedelta(days=1):
+        return
+
+    readings = heart_rate_readings(access_token, start, end)
+    if readings is None:
+        return
+    times = sorted(readings)
     for stage in stages:
         stage_start = _timestamp(stage.get("startTime"))
         stage_end = _timestamp(stage.get("endTime"))
@@ -332,7 +345,7 @@ def _sleep_stage_heart_rate(access_token: str, session: dict) -> None:
         # Require readings spanning at least half the period before calling it an average.
         if sample_times[-1] - sample_times[0] < (stage_end - stage_start) / 2:
             continue
-        stage["averageHeartRate"] = round(sum(next(iter(readings[time])) for time in sample_times) / len(sample_times), 1)
+        stage["averageHeartRate"] = round(sum(readings[time] for time in sample_times) / len(sample_times), 1)
         stage["heartRateSampleCount"] = len(sample_times)
 
 
@@ -413,6 +426,8 @@ def catch_up_start(user, end_day: date) -> date:
 
 
 def sync_daily_health(user, start_day: date, end_day: date) -> int:
+    from .workout_autoend import end_forgotten_workout
+
     if start_day > end_day:
         raise ValueError("start must be on or before end")
     if (end_day - start_day).days > 89:
@@ -480,6 +495,11 @@ def sync_daily_health(user, start_day: date, end_day: date) -> int:
     if leaves_no_gap and (connection.synced_through is None or end_day > connection.synced_through):
         connection.synced_through = end_day
         connection.save(update_fields=["synced_through", "updated_at"])
+    try:
+        end_forgotten_workout(user, credentials.token)
+    except Exception as exc:
+        # The health data is already stored, and the next sync checks the workout again.
+        logger.warning("Checking for a forgotten workout failed (%s)", type(exc).__name__)
     return stored
 
 
