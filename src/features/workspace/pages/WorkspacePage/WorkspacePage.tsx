@@ -94,8 +94,8 @@ function WorkspacePage({ token, onSignOut }: Props) {
     }
   }, [])
 
-  /** Loads stored records, syncing the given dates from Google first. A quiet sync shows no spinner, message or error. */
-  const loadHealth = useCallback(async (range?: HealthDateRange, { quiet = false } = {}) => {
+  /** Loads stored records, syncing the given dates from Google first. With no start, the server picks up from the last sync. A quiet sync shows no spinner, message or error. */
+  const loadHealth = useCallback(async (range?: Partial<HealthDateRange>, { quiet = false } = {}) => {
     const load = async () => {
       if (!quiet) {
         setError('')
@@ -118,9 +118,9 @@ function WorkspacePage({ token, onSignOut }: Props) {
     else await load()
   }, [loadRecords, runSync, token])
 
-  /** Syncs the user's own data for today and yesterday, the days still changing. Friends' data isn't synced here. */
+  /** Syncs the user's own data since their last sync, and always today and yesterday. Friends' data isn't synced here. */
   const syncRecent = useCallback((options?: { quiet?: boolean }) =>
-    loadHealth({ start: shiftHealthDate(today, -1), end: today }, options), [loadHealth, today])
+    loadHealth({ end: today }, options), [loadHealth, today])
 
   // Sync on opening the app, then every few minutes while it's on screen, and on coming back to it.
   useEffect(() => {

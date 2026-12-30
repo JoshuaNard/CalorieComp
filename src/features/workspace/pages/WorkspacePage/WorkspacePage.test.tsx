@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { localHealthDate } from '@/features/workspace/components/DailyHealth/DailyHealth'
-import { shiftHealthDate } from '@/features/workspace/components/HealthRecords/healthPeriod'
 import WorkspacePage, { AUTO_SYNC_MS } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
 
 function response(data: unknown) {
@@ -55,11 +54,10 @@ describe('WorkspacePage', () => {
     fireEvent.click(screen.getByText('Trends', { exact: true }))
     expect(screen.getByRole('button', { name: /sync last 7 days/i })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Steps trend' })).toBeInTheDocument()
-    // Only the automatic sync on opening runs, for today and yesterday; switching tabs doesn't sync.
+    // Only the automatic sync on opening runs, catching up from the last sync; switching tabs doesn't sync.
     const syncs = fetchMock.mock.calls.filter(([path]) => String(path) === '/api/providers/google-health/sync/')
     expect(syncs).toHaveLength(1)
-    const today = localHealthDate(new Date())
-    expect(JSON.parse(String((syncs[0] as unknown as [string, RequestInit])[1].body))).toEqual({ start: shiftHealthDate(today, -1), end: today })
+    expect(JSON.parse(String((syncs[0] as unknown as [string, RequestInit])[1].body))).toEqual({ end: localHealthDate(new Date()) })
   }, 10000)
 
   it('opens friend management from the navbar without a dashboard friends card', async () => {

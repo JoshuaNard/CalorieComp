@@ -18,6 +18,7 @@ from ..services import (
     _date_from_sleep,
     authorized_credentials,
     build_authorization_url,
+    catch_up_start,
     daily_rollup,
     decrypt_token,
     encrypt_token,
@@ -205,3 +206,50 @@ class GoogleHealthServiceTests(TestCase):
         with self.assertRaisesMessage(ValueError, "No Google Health account is connected"):
             sync_daily_health(user, date(2026, 1, 1), date(2026, 1, 1))
 
+
+
+@override_settings(GOOGLE_HEALTH_DATA_TYPES=["steps"])
+@patch("health.services.authorized_credentials", return_value=SimpleNamespace(token="access"))
+@patch("health.services.daily_rollup", return_value=[])
+class CatchUpSyncTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="jordan")
+        self.connection = GoogleHealthConnection.objects.create(
+            user=self.user, health_user_id="health-id", access_token_encrypted="unused", synced_through=date(2026, 3, 10),
+        )
+
+    def set_synced_through(self, day):
+        GoogleHealthConnection.objects.filter(pk=self.connection.pk).update(synced_through=day)
+
+    def sync(self, start, end):
+        sync_daily_health(User.objects.get(pk=self.user.pk), start, end)
+        self.connection.refresh_from_db()
+        return self.connection.synced_through
+
+    def test_start_covers_the_gap_but_always_yesterday_and_never_over_30_days(self, *_):
+        self.assertEqual(catch_up_start(self.user, date(2026, 3, 14)), date(2026, 3, 10))
+        self.assertEqual(catch_up_start(self.user, date(2026, 3, 10)), date(2026, 3, 9))
+        self.assertEqual(catch_up_start(self.user, date(2026, 6, 30)), date(2026, 6, 1))
+
+    def test_start_without_a_recorded_sync_uses_the_newest_stored_day(self, *_):
+        self.set_synced_through(None)
+        self.assertEqual(catch_up_start(self.user, date(2026, 3, 30)), date(2026, 3, 1))
+        HealthRecord.objects.create(user=self.user, data_type="steps", recorded_on=date(2026, 3, 20), value={})
+        HealthRecord.objects.create(user=self.user, data_type="exercise", recorded_on=date(2026, 3, 29), value={})
+        self.assertEqual(catch_up_start(self.user, date(2026, 3, 30)), date(2026, 3, 20))
+
+    def test_a_sync_that_fills_the_gap_moves_the_last_sync_forward(self, *_):
+        self.assertEqual(self.sync(date(2026, 3, 10), date(2026, 3, 14)), date(2026, 3, 14))
+
+    def test_syncing_only_today_after_a_break_keeps_the_gap_to_catch_up(self, *_):
+        self.assertEqual(self.sync(date(2026, 3, 14), date(2026, 3, 14)), date(2026, 3, 10))
+
+    def test_syncing_older_dates_does_not_move_the_last_sync_back(self, *_):
+        self.assertEqual(self.sync(date(2026, 2, 1), date(2026, 2, 28)), date(2026, 3, 10))
+
+    def test_a_failed_sync_is_caught_up_next_time(self, rollup, _):
+        rollup.side_effect = RuntimeError("Google is down")
+        with self.assertRaises(RuntimeError):
+            self.sync(date(2026, 3, 10), date(2026, 3, 14))
+        self.connection.refresh_from_db()
+        self.assertEqual(self.connection.synced_through, date(2026, 3, 10))

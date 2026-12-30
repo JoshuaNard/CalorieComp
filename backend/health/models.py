@@ -22,6 +22,8 @@ class GoogleHealthConnection(TimestampedModel):
     refresh_token_encrypted = models.TextField(blank=True)
     token_expiry = models.DateTimeField(null=True, blank=True)
     granted_scopes = models.JSONField(default=list)
+    # Every day up to this one has been synced; the day itself may have been synced partway through.
+    synced_through = models.DateField(null=True, blank=True)
 
 
 class GoogleAccount(models.Model):
