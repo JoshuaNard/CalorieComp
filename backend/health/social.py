@@ -9,13 +9,14 @@ from .competition import GOAL_LIMITS, METRICS, metric_value, workspace_access_er
 from .models import CompetitionPreferences, HealthRecord, WorkoutCheckIn
 from .checkins import checkin_data, synced_results
 from .friendships import accepted_friends
+from .timed_workouts import timed_minutes
 from .workouts import workout_key, workout_results, workout_start
 
 
 def checkin_posts(user_ids, start, result_sharing_ids):
     records = list(WorkoutCheckIn.objects.filter(
         user_id__in=user_ids, posted_at__date__gte=start, posted_at__isnull=False,
-    ).select_related("user").defer("front_photo", "rear_photo").order_by("-posted_at")[:50])
+    ).select_related("user", "workout").defer("front_photo", "rear_photo").order_by("-posted_at")[:50])
     linked = {(item.user_id, item.provider_key) for item in records if item.provider_key}
     shared = [item for item in records if item.share_results or item.user_id in result_sharing_ids]
     results = synced_results(shared)
@@ -119,6 +120,9 @@ def friend_overview(request, username):
         if value is not None:
             days[record.recorded_on][metric] = round(value, 2)
             totals[metric] = (totals[metric] or 0) + value
+    for (_, day), minutes in timed_minutes([friend.pk], start, end).items():
+        days[day]["workouts"] = round((days[day]["workouts"] or 0) + minutes, 2)
+        totals["workouts"] = (totals["workouts"] or 0) + minutes
 
     workouts = HealthRecord.objects.filter(
         user=friend, data_type="exercise", recorded_on__range=(end - timedelta(days=29), end)

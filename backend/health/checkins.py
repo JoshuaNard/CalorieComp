@@ -14,12 +14,16 @@ from rest_framework.response import Response
 
 from .competition import workspace_access_error
 from .friendships import accepted_friends
-from .models import HealthRecord, WorkoutCheckIn, WorkoutPushSubscription
+from .models import HealthRecord, Workout, WorkoutCheckIn, WorkoutPushSubscription
 from .workout_push import notify_checkin, public_key, valid_endpoint, valid_keys
 from .workouts import number, workout_key, workout_results, workout_start
 
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
-WORKOUT_TYPES = {"WORKOUT", "RUNNING", "WALKING", "BIKING", "STRENGTH_TRAINING", "AEROBIC_WORKOUT", "HIKING", "SWIMMING"}
+WORKOUT_TYPES = {
+    "WORKOUT", "RUNNING", "WALKING", "BIKING", "STRENGTH_TRAINING", "AEROBIC_WORKOUT", "HIKING", "SWIMMING",
+    "WEIGHTLIFTING", "BASKETBALL", "SOCCER", "TENNIS", "VOLLEYBALL", "GOLF", "YOGA", "PILATES", "HIIT", "DANCING",
+    "ROWING", "ELLIPTICAL", "STAIRCLIMBER", "BOXING", "MARTIAL_ARTS",
+}
 MANUAL_LIMITS = {"minutes": 1440, "calories": 10000, "distance": 500}
 MAX_CAPTION = 280
 
@@ -37,11 +41,19 @@ def manual_results(checkin):
     return results if has_results(results) else None
 
 
+def timed_results(checkin):
+    workout = checkin.workout
+    if workout is None or workout.ended_at is None:
+        return None
+    stats = workout.stats or {}
+    return {"minutes": round(workout.minutes, 1), "calories": stats.get("calories"), "distance": stats.get("distance")}
+
+
 def checkin_data(checkin, results=None, results_shared=True):
-    """Serialize a check-in. Synced results win; entered results fill in until a sync arrives."""
+    """Serialize a check-in. Synced results win; timed or entered results fill in until a sync arrives."""
     source = "synced" if has_results(results) else None
     if source is None and results_shared:
-        results = manual_results(checkin)
+        results = timed_results(checkin) or manual_results(checkin)
         source = "manual" if results else None
     return {
         "id": checkin.pk, "username": checkin.user.username, "started_at": checkin.started_at,
@@ -121,6 +133,8 @@ def parse_manual(data):
 
 CAPTURE_WINDOW = timedelta(days=2)
 CLOCK_SKEW = timedelta(minutes=5)
+# A synced workout starting this close to a check-in is the same workout.
+MATCH_WINDOW = timedelta(minutes=20)
 
 
 def capture_time(raw, now):
@@ -134,8 +148,9 @@ def capture_time(raw, now):
 
 
 def pending_checkins(user):
+    """Check-ins waiting for photos. A workout begun in the app has them already and posts itself."""
     return WorkoutCheckIn.objects.filter(
-        user=user, posted_at__isnull=True, dismissed_at__isnull=True,
+        user=user, workout__isnull=True, posted_at__isnull=True, dismissed_at__isnull=True,
         started_at__gte=timezone.now() - timedelta(hours=4),
     )
 
@@ -153,18 +168,19 @@ def prompt_for_synced_workout(user, workout):
     get_user_model().objects.select_for_update().get(pk=user.pk)
     existing = WorkoutCheckIn.objects.filter(user=user, provider_key=provider_key).first()
     if existing:
-        if existing.exercise_type != workout_type and workout_type != "WORKOUT":
+        # A type the user chose when beginning the workout stands.
+        if existing.exercise_type != workout_type and workout_type != "WORKOUT" and existing.workout_id is None:
             existing.exercise_type = workout_type
             existing.save(update_fields=["exercise_type"])
         return
     candidates = list(WorkoutCheckIn.objects.filter(
         user=user, provider_key__isnull=True,
-        started_at__range=(started - timedelta(minutes=20), started + timedelta(minutes=20)),
+        started_at__range=(started - MATCH_WINDOW, started + MATCH_WINDOW),
     ))
     if candidates:
         manual = min(candidates, key=lambda item: abs(item.started_at - started))
         manual.provider_key = provider_key
-        if workout_type != "WORKOUT":
+        if workout_type != "WORKOUT" and manual.workout_id is None:
             manual.exercise_type = workout_type
         manual.save(update_fields=["provider_key", "exercise_type"])
         return
@@ -193,6 +209,7 @@ def checkins(request):
     pending = list(pending_checkins(user).select_related("user").defer("front_photo", "rear_photo"))
     results = synced_results(pending)
     return Response({
+        "workout_in_progress": Workout.objects.filter(user=user, ended_at__isnull=True).exists(),
         "pending": [checkin_data(item, results.get((user.pk, item.provider_key))) for item in pending],
         "recent_workouts": recent_workouts(user),
     })

@@ -121,9 +121,49 @@ class UserProfile(models.Model):
     theme = models.CharField(max_length=8, choices=Theme.choices, default=Theme.SYSTEM)
 
 
+class Workout(TimestampedModel):
+    """A workout the user began in the app. It is in progress until ended_at is set."""
+
+    class EndedBy(models.TextChoices):
+        USER = "user", "User"
+        HEART_RATE = "heart_rate", "Heart rate"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="workouts")
+    exercise_type = models.CharField(max_length=80, default="WORKOUT")
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True, blank=True)
+    ended_by = models.CharField(max_length=12, choices=EndedBy.choices, blank=True, default="")
+    # Heart rate from before this can't end the workout, or resuming would just end it again.
+    resumed_at = models.DateTimeField(null=True, blank=True)
+    # Set while paused. Finished pauses add up in paused_seconds and don't count toward the length.
+    paused_at = models.DateTimeField(null=True, blank=True)
+    paused_seconds = models.FloatField(default=0)
+    # The latest calories, steps, distance and heart rate from the watch; see workout_stats.
+    stats = models.JSONField(null=True, blank=True)
+
+    @property
+    def minutes(self):
+        """Length of a finished workout without its pauses."""
+        return max(0, (self.ended_at - self.started_at).total_seconds() - self.paused_seconds) / 60
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user",), condition=models.Q(ended_at__isnull=True), name="one_workout_in_progress_per_user",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(ended_at__isnull=True) | models.Q(ended_at__gt=models.F("started_at")),
+                name="workout_ends_after_it_starts",
+            ),
+        ]
+        ordering = ("-started_at", "-pk")
+
+
 class WorkoutCheckIn(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     started_at = models.DateTimeField()
+    # The workout timed in the app, if the check-in is for one.
+    workout = models.OneToOneField(Workout, on_delete=models.SET_NULL, null=True, blank=True, related_name="checkin")
     provider_key = models.CharField(max_length=64, null=True, blank=True)
     exercise_type = models.CharField(max_length=80, default="WORKOUT")
     share_results = models.BooleanField(default=False)
