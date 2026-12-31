@@ -148,6 +148,7 @@ class EndForgottenWorkoutTests(TestCase):
             sync_daily_health(self.user, today, today)
         self.assert_ended()
 
+    @patch("health.management.commands.watch_workouts.sync_daily_health", Mock())
     @patch("health.management.commands.watch_workouts.sync_exercise_sessions")
     @patch("health.management.commands.watch_workouts.authorized_credentials", return_value=SimpleNamespace(token="token"))
     def test_the_watcher_ends_it_without_notifications_turned_on(self, credentials, sync):
