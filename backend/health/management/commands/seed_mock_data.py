@@ -126,6 +126,7 @@ class Command(BaseCommand):
                 user.email != email
                 or hasattr(user, "googleaccount")
                 or hasattr(user, "google_health_connection")
+                or hasattr(user, "oura_connection")
             ):
                 raise CommandError(f"{username} is already in use by a non-demo account.")
 

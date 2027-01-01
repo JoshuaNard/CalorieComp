@@ -433,10 +433,9 @@ def sync_daily_health(user, start_day: date, end_day: date) -> int:
         raise ValueError("start must be on or before end")
     if (end_day - start_day).days > 89:
         raise ValueError("A sync range cannot exceed 90 days")
-    try:
-        connection = user.google_health_connection
-    except GoogleHealthConnection.DoesNotExist as exc:
-        raise ValueError("No Google Health account is connected") from exc
+    connection = GoogleHealthConnection.objects.in_use().filter(user=user).first()
+    if connection is None:
+        raise ValueError("No Google Health account is connected")
 
     # Syncing a few days after a longer gap must not hide the days in between.
     leaves_no_gap = start_day <= catch_up_start(user, end_day)

@@ -1,0 +1,68 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import WorkspacePage from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
+
+function response(data: unknown, status = 200) {
+  return new Response(status === 204 ? null : JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function workspace({ google, oura }: { google: boolean; oura: object }) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, options?: RequestInit) => {
+    const path = String(input)
+    if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['health'], catalog: [] })
+    if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
+    if (path.endsWith('/providers/google-health/status/')) return response({ connected: google })
+    if (path.endsWith('/providers/google-health/sync/')) return response({ synced_records: 1 })
+    if (path.endsWith('/providers/oura/connect/')) return response({ error: 'Oura is unavailable' }, 503)
+    if (path.endsWith('/providers/oura/')) return options?.method === 'DELETE' ? response(null, 204) : response(oura)
+    if (path.includes('/health-data/?')) return response({ results: [] })
+    if (path.endsWith('/friends/')) return response({ friends: [] })
+    return response({ incoming: [], outgoing: [] })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
+  const paths = () => fetchMock.mock.calls.map(([path]) => String(path))
+  return { fetchMock, paths }
+}
+
+describe('WorkspacePage with Oura', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it('offers Oura to someone with no health account', async () => {
+    const { fetchMock } = workspace({ google: false, oura: { available: true, connected: false } })
+    expect(await screen.findByRole('heading', { name: 'Connect your health data' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Link Google Health' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Oura' }))
+    expect(await screen.findByText('Oura is unavailable')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/providers/oura/connect/', expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('lets someone in with only Oura and never syncs from Google', async () => {
+    window.history.replaceState({}, '', '/?oura=connected')
+    const { paths } = workspace({ google: false, oura: { available: true, connected: true, needs_reconnect: false } })
+    expect(await screen.findByRole('heading', { name: 'Health overview' })).toBeInTheDocument()
+    await waitFor(() => expect(paths().some(path => path.includes('/health-data/?'))).toBe(true))
+    expect(screen.getByText('Oura connected.')).toBeInTheDocument()
+    expect(window.location.search).toBe('')
+    expect(screen.queryByRole('heading', { name: 'Google Health' })).not.toBeInTheDocument()
+    expect(paths()).not.toContain('/api/providers/google-health/sync/')
+  })
+
+  it('goes back to syncing from Google after Oura is disconnected', async () => {
+    const { paths } = workspace({ google: true, oura: { available: true, connected: true, needs_reconnect: false } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
+    expect(paths()).not.toContain('/api/providers/google-health/sync/')
+    await screen.findByText('Disconnect Oura?')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Disconnect' }).at(-1)!)
+    expect(await screen.findByRole('heading', { name: 'Google Health' })).toBeInTheDocument()
+    await waitFor(() => expect(paths()).toContain('/api/providers/google-health/sync/'))
+  })
+
+  it('keeps a failed Oura link visible for someone already using Google Health', async () => {
+    window.history.replaceState({}, '', '/?oura=denied')
+    const { paths } = workspace({ google: true, oura: { available: true, connected: false } })
+    expect(await screen.findByRole('heading', { name: 'Health overview' })).toBeInTheDocument()
+    await waitFor(() => expect(paths().some(path => path.includes('/health-data/?'))).toBe(true))
+    expect(screen.getByText('Oura authorization was cancelled. You can try again.')).toBeInTheDocument()
+  })
+})

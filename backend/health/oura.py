@@ -109,10 +109,14 @@ def access_token_for(user) -> str:
     raise OuraReconnectRequired("Oura access expired. Reconnect your Oura account.")
 
 
+def is_configured() -> bool:
+    return bool(settings.OURA_CLIENT_ID and settings.OURA_CLIENT_SECRET)
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def oura_connect(request):
-    if not settings.OURA_CLIENT_ID or not settings.OURA_CLIENT_SECRET:
+    if not is_configured():
         return Response({"error": "Oura is not configured"}, status=503)
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(48)
@@ -169,8 +173,9 @@ def oura_connection(request):
             OuraConnection.objects.filter(user=request.user).delete()
         return Response(status=204)
     if connection is None:
-        return Response({"connected": False})
+        return Response({"available": is_configured(), "connected": False})
     return Response({
+        "available": is_configured(),
         "connected": True,
         "needs_reconnect": connection.needs_reconnect,
         "connected_at": connection.created_at,

@@ -18,7 +18,7 @@ def sync_everyone():
 
     Runs after workout detection so a long or failed sync doesn't hold up notifications.
     """
-    linked = GoogleHealthConnection.objects.filter(user__is_active=True).order_by("pk")
+    linked = GoogleHealthConnection.objects.in_use().filter(user__is_active=True).order_by("pk")
     for pk in list(linked.values_list("pk", flat=True)):
         try:
             # Loaded one at a time, so an account relinked during a long pass keeps its new tokens.
@@ -44,7 +44,7 @@ class Command(BaseCommand):
             today = timezone.localdate()
             subscribed = set(WorkoutPushSubscription.objects.values_list("user_id", flat=True))
             working_out = set(Workout.objects.filter(ended_at__isnull=True).values_list("user_id", flat=True))
-            connections = GoogleHealthConnection.objects.filter(
+            connections = GoogleHealthConnection.objects.in_use().filter(
                 user_id__in=subscribed | working_out, user__is_active=True,
             ).select_related("user")
             for connection in connections.iterator():

@@ -235,7 +235,7 @@ def workout_stats(request, workout_id):
     workout = Workout.objects.filter(user=request.user, pk=workout_id).first()
     if workout is None:
         return not_found()
-    connection = GoogleHealthConnection.objects.filter(user=request.user).first()
+    connection = GoogleHealthConnection.objects.in_use().filter(user=request.user).first()
     failed = False
     if connection:
         try:

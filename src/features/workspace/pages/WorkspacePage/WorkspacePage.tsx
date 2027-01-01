@@ -12,6 +12,8 @@ import { disableWorkoutNotifications } from '@/features/workspace/components/Wor
 import ProfileModal from '@/features/workspace/components/ProfileModal/ProfileModal'
 import FriendsSocial from '@/features/workspace/components/FriendsSocial/FriendsSocial'
 import GoogleHealthCard from '@/features/workspace/components/GoogleHealthCard/GoogleHealthCard'
+import OuraCard from '@/features/workspace/components/OuraCard/OuraCard'
+import type { OuraStatus } from '@/features/workspace/components/OuraCard/OuraCard'
 import { HEALTH_HISTORY_DAYS, healthPeriodRange, shiftHealthDate } from '@/features/workspace/components/HealthRecords/healthPeriod'
 import type { HealthDateRange, HealthPeriod } from '@/features/workspace/components/HealthRecords/healthPeriod'
 import HealthRecords from '@/features/workspace/components/HealthRecords/HealthRecords'
@@ -44,7 +46,10 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const [period, setPeriod] = useState<HealthPeriod>({ days: 7, page: 0 })
   const [account, setAccount] = useState<Account | null>(null)
   const { setPreference: setThemePreference } = useTheme()
-  const [connected, setConnected] = useState(false)
+  const [googleLinked, setGoogleLinked] = useState(false)
+  const [oura, setOura] = useState<OuraStatus>({ available: false, connected: false })
+  // Oura replaces Google Health while it's connected, so only sync from Google without it.
+  const connected = googleLinked && !oura.connected
   const [mockData, setMockData] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -100,7 +105,8 @@ function WorkspacePage({ token, onSignOut }: Props) {
   /** Loads stored records, syncing the given dates from Google first. With no start, the server picks up from the last sync. A quiet sync shows no spinner, message or error. */
   const loadHealth = useCallback(async (range?: Partial<HealthDateRange>, { quiet = false } = {}) => {
     const load = async () => {
-      if (!quiet) {
+      // Loading stored records keeps the result of linking an account on screen.
+      if (range && !quiet) {
         setError('')
         setMessage('')
       }
@@ -170,22 +176,34 @@ function WorkspacePage({ token, onSignOut }: Props) {
       }
       setError(linkErrors[callbackStatus] ?? 'Could not link Google Health. Check your Google account and try again.')
     }
+    const ouraStatus = new URLSearchParams(window.location.search).get('oura')
+    if (ouraStatus) window.history.replaceState({}, '', window.location.pathname)
+    if (ouraStatus === 'connected') setMessage('Oura connected.')
+    else if (ouraStatus) {
+      const linkErrors: Record<string, string> = {
+        denied: 'Oura authorization was cancelled. You can try again.',
+        expired: 'Connecting Oura took too long or was started in another browser. Try again.',
+      }
+      setError(linkErrors[ouraStatus] ?? 'Could not connect Oura. Try again shortly.')
+    }
     let active = true
     Promise.all([
       apiRequest<Account>('/auth/me/', token),
       apiRequest<{ connected: boolean; mock_data?: boolean }>('/providers/google-health/status/', token),
+      apiRequest<OuraStatus>('/providers/oura/', token),
       apiRequest<{ friends: FriendSummary[] }>('/friends/', token),
       apiRequest<Requests>('/friends/requests/', token),
-    ]).then(([me, status, friendList, friendRequests]) => {
+    ]).then(([me, status, ouraConnection, friendList, friendRequests]) => {
       if (!active) return
       setAccount(me)
       if (me.theme) setThemePreference(me.theme)
-      setConnected(status.connected)
+      setGoogleLinked(status.connected)
+      setOura(ouraConnection)
       setMockData(status.mock_data === true)
       setFriends(friendList.friends)
       setRequests(friendRequests)
-      if (status.connected || status.mock_data) {
-        const shouldImport = status.connected && importOnLoad.current
+      if (status.connected || status.mock_data || ouraConnection.connected) {
+        const shouldImport = status.connected && !ouraConnection.connected && importOnLoad.current
         importOnLoad.current = false
         void loadHealth(shouldImport ? healthPeriodRange(localHealthDate(new Date()), { days: 30, page: 0 }) : undefined)
       }
@@ -206,6 +224,32 @@ function WorkspacePage({ token, onSignOut }: Props) {
       window.location.assign(result.authorization_url)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not start Google Health sign in.')
+      setBusy(false)
+    }
+  }
+
+  async function connectOura() {
+    setBusy(true)
+    setError('')
+    try {
+      const result = await apiRequest<{ authorization_url: string }>('/providers/oura/connect/', token, { method: 'POST' })
+      window.location.assign(result.authorization_url)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not start Oura sign in.')
+      setBusy(false)
+    }
+  }
+
+  async function disconnectOura() {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await apiRequest('/providers/oura/', token, { method: 'DELETE' })
+      setOura(current => ({ available: current.available, connected: false }))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not disconnect Oura.')
+    } finally {
       setBusy(false)
     }
   }
@@ -277,14 +321,17 @@ function WorkspacePage({ token, onSignOut }: Props) {
   if (account.needs_username) return <ProfileModal account={account} token={token} setup
     onClose={signOut} onSave={setAccount}/>
 
-  if (!connected && !mockData) return <main className="auth-page">
+  const hasHealthData = connected || oura.connected || mockData
+
+  if (!hasHealthData) return <main className="auth-page">
     <Brand/>
     <Card className="auth-card">
-      <h1>Connect Google Health</h1>
-      <p>Welcome, {account.first_name || account.username}. Link the Google account you use for your health data to access competitions and track your goals.</p>
+      <h1>{oura.available ? 'Connect your health data' : 'Connect Google Health'}</h1>
+      <p>Welcome, {account.first_name || account.username}. {oura.available ? 'Link Google Health if you wear a Fitbit, or Oura if you wear a ring,' : 'Link the Google account you use for your health data'} to access competitions and track your goals.</p>
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
       <div className="account-setup-actions">
         <Button block type="primary" size="large" loading={busy} onClick={connectGoogleHealth}>Link Google Health</Button>
+        {oura.available && <Button block size="large" disabled={busy} onClick={connectOura}>Connect Oura</Button>}
         <Button type="text" onClick={signOut}>Sign out</Button>
       </div>
     </Card>
@@ -326,17 +373,18 @@ function WorkspacePage({ token, onSignOut }: Props) {
       {section === 'overview' && dashboardSections.includes('health') && <section className="workspace-health-section" aria-labelledby="workspace-health-title">
         <div className="workspace-overview-heading">
           <h2 id="workspace-health-title">Health overview</h2>
-          {(connected || mockData) && <Segmented<'Day' | 'Trends'> aria-label="Health view" options={['Day', 'Trends']} value={view} onChange={setView} />}
+          {hasHealthData && <Segmented<'Day' | 'Trends'> aria-label="Health view" options={['Day', 'Trends']} value={view} onChange={setView} />}
         </div>
-        <div className={`workspace-dashboard ${connected ? '' : 'workspace-dashboard-single'}`}>
+        <div className={`workspace-dashboard ${connected || oura.connected ? '' : 'workspace-dashboard-single'}`}>
           <div className="workspace-health">
-            {(connected || mockData) && (view === 'Day'
+            {hasHealthData && (view === 'Day'
               ? <DailyHealth key={account.username} records={records} date={date} today={today} username={account.username}
                 earliest={shiftHealthDate(today, 1 - HEALTH_HISTORY_DAYS)} onDateChange={setDate}/>
               : <HealthRecords records={records} endDate={today} period={period} onPeriodChange={setPeriod}/>)}
           </div>
-          {connected && <div className="workspace-sidebar">
-            <GoogleHealthCard connected busy={busy} onConnect={connectGoogleHealth} onSync={syncSelectedPeriod} syncLabel={syncLabel}/>
+          {(connected || oura.connected) && <div className="workspace-sidebar">
+            {connected && <GoogleHealthCard connected busy={busy} onConnect={connectGoogleHealth} onSync={syncSelectedPeriod} syncLabel={syncLabel}/>}
+            <OuraCard status={oura} busy={busy} googleLinked={googleLinked} onConnect={connectOura} onDisconnect={disconnectOura}/>
           </div>}
         </div>
         <p className="privacy-note">Choose which goal totals and workout summaries you share with accepted friends in your competition and Friends settings.</p>

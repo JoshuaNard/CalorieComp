@@ -8,7 +8,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import CompetitionPreferences, GoogleAccount, GoogleHealthConnection, HealthRecord, WorkoutCheckIn
+from .models import CompetitionPreferences, GoogleAccount, GoogleHealthConnection, HealthRecord, OuraConnection, WorkoutCheckIn
 from .friendships import accepted_friends
 from .timed_workouts import timed_minutes
 from .workouts import number, workout_minutes
@@ -91,10 +91,12 @@ def metric_value(record):
 def workspace_access_error(user):
     if GoogleAccount.objects.filter(user=user, needs_username=True).exists():
         return "Complete your CalorieComp account first."
-    linked = GoogleHealthConnection.objects.filter(user=user).exists()
+    linked = (
+        GoogleHealthConnection.objects.filter(user=user).exists() or OuraConnection.objects.filter(user=user).exists()
+    )
     mock_data = settings.DEBUG and HealthRecord.objects.filter(user=user, source=HealthRecord.MOCK_SOURCE).exists()
     if not linked and not mock_data:
-        return "Link Google Health before using CalorieComp."
+        return "Connect Google Health or Oura before using CalorieComp."
     return None
 
 

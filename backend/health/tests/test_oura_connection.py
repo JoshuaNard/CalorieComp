@@ -12,9 +12,10 @@ from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
-from ..models import OuraConnection
+from ..management.commands.watch_workouts import sync_everyone
+from ..models import GoogleHealthConnection, OuraConnection
 from ..oura import OuraReconnectRequired, access_token_for
-from ..services import decrypt_token, encrypt_token
+from ..services import decrypt_token, encrypt_token, sync_daily_health
 
 User = get_user_model()
 
@@ -117,6 +118,7 @@ class OuraConnectionTests(TestCase):
 
     @override_settings(OURA_CLIENT_SECRET="")
     def test_connect_requires_configuration(self):
+        self.assertFalse(self.client.get(reverse("oura-connection")).json()["available"])
         self.assertEqual(self.client.post(reverse("oura-connect")).status_code, 503)
 
     def test_endpoints_require_sign_in(self):
@@ -159,10 +161,10 @@ class OuraConnectionTests(TestCase):
         self.assertFalse(OuraConnection.objects.get().needs_reconnect)
 
     def test_status_does_not_expose_tokens(self):
-        self.assertEqual(self.client.get(reverse("oura-connection")).json(), {"connected": False})
+        self.assertEqual(self.client.get(reverse("oura-connection")).json(), {"available": True, "connected": False})
         self.connect()
         body = self.client.get(reverse("oura-connection")).json()
-        self.assertEqual(set(body), {"connected", "needs_reconnect", "connected_at"})
+        self.assertEqual(set(body), {"available", "connected", "needs_reconnect", "connected_at"})
 
     @patch("health.oura.requests.get")
     def test_disconnect_revokes_and_deletes(self, get):
@@ -180,3 +182,32 @@ class OuraConnectionTests(TestCase):
             self.assertEqual(self.client.delete(reverse("oura-connection")).status_code, 204)
         self.assertNotIn("old-access", "".join(logs.output))
         self.assertFalse(OuraConnection.objects.exists())
+
+    def test_oura_alone_opens_the_workspace(self):
+        self.assertEqual(self.client.get(reverse("competition")).status_code, 403)
+        self.connect()
+        self.assertEqual(self.client.get(reverse("competition")).status_code, 200)
+
+    @patch("health.management.commands.watch_workouts.sync_daily_health")
+    def test_oura_replaces_google_health_until_disconnected(self, sync):
+        scope = "https://www.googleapis.com/auth/googlehealth.sleep.readonly"
+        GoogleHealthConnection.objects.create(
+            user=self.user, health_user_id="health", access_token_encrypted="unused", granted_scopes=[scope],
+        )
+
+        def google_metrics():
+            catalog = self.client.get("/api/health-dashboard/").json()["catalog"]
+            return [metric["id"] for metric in catalog if metric["available"]]
+
+        self.assertIn("sleep", google_metrics())
+        connection = self.connect()
+        sync_everyone()
+        sync.assert_not_called()
+        self.assertEqual(google_metrics(), [])
+        today = timezone.localdate()
+        with self.assertRaisesMessage(ValueError, "No Google Health account is connected"):
+            sync_daily_health(self.user, today, today)
+
+        connection.delete()
+        sync_everyone()
+        sync.assert_called_once()

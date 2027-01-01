@@ -122,6 +122,7 @@ function AuthPage({ onAuthenticated }: Props) {
           description={
             <>
               <p>Open the Google Health app with the same Google account you just used. Create a Health profile or move your existing Fitbit account to Google, then return here and try again.</p>
+              <p>Wear an Oura Ring instead? Create an account with a username and password, then connect Oura.</p>
               <a href="https://fitbit.google.com/auth/signup" target="_blank" rel="noopener noreferrer">Set up Google Health</a>
             </>
           }
@@ -132,7 +133,7 @@ function AuthPage({ onAuthenticated }: Props) {
         {mode === 'register' && <label>Email <span className="optional">(optional)</span><Input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>}
         <label>Password<Input type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={mode === 'register' ? 10 : undefined} value={password} onChange={e => setPassword(e.target.value)} required /></label>
         {mode === 'register' && <label>Invite code <span className="optional">(if you were given one)</span><Input autoComplete="off" value={inviteCode} onChange={e => setInviteCode(e.target.value)} /></label>}
-        {mode === 'register' && <><span className="field-hint">Use at least 10 characters.</span><p className="auth-link-notice">Google Health linking is required after account creation.</p></>}
+        {mode === 'register' && <><span className="field-hint">Use at least 10 characters.</span><p className="auth-link-notice">After creating your account, you’ll connect the Google Health or Oura account with your health data.</p></>}
         <Button className="full-width" type="primary" size="large" htmlType="submit" disabled={busy || googleBusy}>{busy ? 'Please wait…' : mode === 'register' ? 'Create your account' : 'Sign in to your account'}</Button>
       </form>
       <div className="google-sign-in">

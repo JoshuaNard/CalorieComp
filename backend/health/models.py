@@ -10,7 +10,15 @@ class TimestampedModel(models.Model):
         abstract = True
 
 
+class GoogleHealthConnectionQuerySet(models.QuerySet):
+    def in_use(self):
+        """Connections to sync from. Someone who connects Oura gets their data from it instead, so the two never mix."""
+        return self.filter(user__oura_connection__isnull=True)
+
+
 class GoogleHealthConnection(TimestampedModel):
+    objects = GoogleHealthConnectionQuerySet.as_manager()
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

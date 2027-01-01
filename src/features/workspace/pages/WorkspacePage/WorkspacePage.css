@@ -24,6 +24,8 @@
 .workspace-health,
 .workspace-sidebar { min-width: 0; }
 
+.workspace-sidebar { display: grid; gap: 12px; }
+
 .workspace-health-section { margin-top: 32px; }
 .workspace-health-section h2#workspace-health-title {
   margin: 0;
