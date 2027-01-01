@@ -1,6 +1,6 @@
 # Health data fields
 
-CalorieComp reads Fitbit data through the Google Health API. Use this guide to see which fields are available, which the dashboard already supports, and what each expansion needs.
+CalorieComp reads Fitbit data through the Google Health API, and [Oura Ring data](#oura) through the Oura API. Use this guide to see which fields are available, which the dashboard already supports, and what each expansion needs.
 
 ## Fields you can display
 
@@ -19,3 +19,15 @@ CalorieComp reads Fitbit data through the Google Health API. Use this guide to s
 - Leave gaps for missing readings. Show zero when the API reports a valid zero for that data type. [Google Health data types](https://developers.google.com/health/data-types)
 - Label estimates and preserve the source when displaying device or manual-entry labels. [Google Health source filters](https://developers.google.com/health/filters)
 - Use the API's supported query for each type. Daily vitals such as resting heart rate, HRV, breathing rate, and overnight SpO₂ use `list` or `reconcile`. [Google Health data types](https://developers.google.com/health/data-types)
+
+## Oura
+
+Each person syncs from one source: Oura if it's connected, otherwise Google Health. `backend/health/oura_sync.py` stores Oura data in Google Health's format, so the dashboard and competition read both the same way. Field definitions are in the [Oura API reference](https://cloud.ouraring.com/v2/docs).
+
+| Data | Notes |
+|---|---|
+| Steps, active and total calories | Daily totals only. |
+| Distance | Not measured. Oura reports how far walking would have burned the same energy, so cycling or lifting adds distance too. |
+| Sleep | Sessions, naps, five-minute stages and heart rate. Oura uploads sleep only when its app is opened, so catch-up syncs recheck the last seven days. |
+| Workouts | Type, duration, calories and distance traveled. |
+| Workouts timed in the app | Heart rate comes from the ring. Calories and distance come from workouts Oura recorded during it. Steps aren't available, and only a long pause ends a forgotten workout. |
