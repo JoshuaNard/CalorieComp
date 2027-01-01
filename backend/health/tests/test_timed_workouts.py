@@ -48,8 +48,20 @@ class TimedWorkoutMinutesTests(TestCase):
         self.assertEqual(person["workouts"], 45)
         self.assertEqual({day["date"]: day["workouts"] for day in person["days"]}[self.yesterday.isoformat()], 45)
 
-    def test_the_watch_recording_counts_instead_when_they_overlap(self):
+    def test_counts_instead_of_every_watch_recording_it_overlaps(self):
         self.timed()
+        self.watch((-5, 10), (30, 60))
+        person = self.person()
+        self.assertEqual(person["workouts"], 45)
+        self.assertEqual({day["date"]: day["workouts"] for day in person["days"]}[self.yesterday.isoformat()], 45)
+
+    def test_another_persons_timed_workout_changes_nothing(self):
+        self.timed(user=self.friend)
+        self.watch((3, 40))
+        self.assertEqual(self.person()["workouts"], 40)
+
+    def test_a_watch_workout_counts_while_the_timed_one_is_in_progress(self):
+        self.timed(minutes=None)
         self.watch((3, 40))
         self.assertEqual(self.person()["workouts"], 40)
 

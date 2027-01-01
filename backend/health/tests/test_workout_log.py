@@ -163,6 +163,10 @@ class WorkoutLogTests(TestCase):
         self.post("workout-end", workout)
         post = self.feed()[0]
         self.assertEqual((post["type"], post["results"]["calories"], post["results_source"]), ("BASKETBALL", 320, "synced"))
+        # The length is the one timed in the app, not the watch's.
+        timed = Workout.objects.get()
+        self.assertEqual(post["results"]["minutes"], round(timed.minutes, 1))
+        self.assertNotEqual(post["results"]["minutes"], round(float(session["activeDuration"][:-1]) / 60, 1))
 
     def test_pauses_do_not_count(self):
         workout = Workout.objects.create(user=self.user, started_at=self.now - timedelta(minutes=60))

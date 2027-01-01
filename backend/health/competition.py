@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from .models import CompetitionPreferences, GoogleAccount, GoogleHealthConnection, HealthRecord, OuraConnection, WorkoutCheckIn
 from .friendships import accepted_friends
-from .timed_workouts import timed_minutes
+from .timed_workouts import timed_minute_changes
 from .workouts import number, workout_minutes
 
 
@@ -163,7 +163,7 @@ def competition(request):
             day_key = (record.user_id, metric, record.recorded_on)
             daily[day_key] = daily.get(day_key, 0) + value
     workout_ids = [user_id for user_id in visible_ids if user_id == request.user.pk or sharing[user_id].share_extended_progress]
-    for (user_id, day), minutes in timed_minutes(workout_ids, start, end).items():
+    for (user_id, day), minutes in timed_minute_changes(workout_ids, start, end).items():
         totals[(user_id, "workouts")] = totals.get((user_id, "workouts"), 0) + minutes
         daily[(user_id, "workouts", day)] = daily.get((user_id, "workouts", day), 0) + minutes
 
