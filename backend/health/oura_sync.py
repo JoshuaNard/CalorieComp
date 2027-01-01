@@ -1,38 +1,46 @@
-"""Import Oura's daily activity and sleep, stored in the format Google Health uses so the rest of the app reads both."""
-from datetime import date, datetime, timedelta
+"""Import Oura's daily activity, sleep and workouts, stored in the format Google Health uses so the rest of the app reads both."""
+import logging
+import re
+from datetime import UTC, date, datetime, timedelta
 
 import requests
+from django.utils import timezone
 
 from .models import HealthRecord, OuraConnection
 from .oura import OuraReconnectRequired, access_token_for, mark_token_rejected
+
+logger = logging.getLogger(__name__)
 
 OURA_API_BASE = "https://api.ouraring.com/v2/usercollection"
 SLEEP_STAGES = {"1": "DEEP", "2": "LIGHT", "3": "REM", "4": "AWAKE"}
 STAGE_LENGTH = timedelta(minutes=5)
 # Sleep the wearer deleted, or that Oura detected and they rejected.
 IGNORED_SLEEP = {"deleted", "rest"}
+# Oura's names for activities the app already has another name for.
+WORKOUT_NAMES = {"CYCLING": "BIKING", "OTHER": "WORKOUT", "": "WORKOUT"}
 
 
-def documents(token: str, name: str, start_day: date, end_day: date) -> list[dict]:
-    """Every document for these days. Asks for a day either side, as Oura doesn't say if the range includes its ends."""
-    params = {
-        "start_date": (start_day - timedelta(days=1)).isoformat(),
-        "end_date": (end_day + timedelta(days=1)).isoformat(),
-    }
+def read_all(token: str, name: str, params: dict) -> list[dict]:
     found = []
     while True:
         response = requests.get(
             f"{OURA_API_BASE}/{name}", headers={"Authorization": f"Bearer {token}"}, params=params, timeout=30,
         )
-        if response.status_code == 403:
-            raise ValueError("Oura refused access to your data. Check that your Oura Membership is active, then "
-                             "reconnect Oura and allow every permission.")
         response.raise_for_status()
         body = response.json()
-        found.extend(item for item in body["data"] if start_day <= date.fromisoformat(item["day"]) <= end_day)
+        found.extend(body["data"])
         if not body.get("next_token"):
             return found
-        params["next_token"] = body["next_token"]
+        params = {**params, "next_token": body["next_token"]}
+
+
+def documents(token: str, name: str, start_day: date, end_day: date) -> list[dict]:
+    """Every document for these days. Asks for a day either side, as Oura doesn't say if the range includes its ends."""
+    found = read_all(token, name, {
+        "start_date": (start_day - timedelta(days=1)).isoformat(),
+        "end_date": (end_day + timedelta(days=1)).isoformat(),
+    })
+    return [item for item in found if start_day <= date.fromisoformat(item["day"]) <= end_day]
 
 
 def activity_values(activity: dict) -> dict[str, dict]:
@@ -115,8 +123,68 @@ def sleep_sessions(sleeps: list[dict]) -> list[dict]:
     return sessions
 
 
+def workout_session(workout: dict) -> dict:
+    start = datetime.fromisoformat(workout["start_datetime"])
+    end = datetime.fromisoformat(workout["end_datetime"])
+    # "strengthTraining" and "strength_training" both become STRENGTH_TRAINING.
+    words = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", workout["activity"])
+    name = re.sub(r"[^A-Z0-9]+", "_", words.upper()).strip("_")
+    summary = {}
+    if workout.get("calories") is not None:
+        summary["caloriesKcal"] = workout["calories"]
+    if workout.get("distance") is not None:
+        summary["distanceMillimeters"] = round(workout["distance"] * 1000)
+    return {
+        "exerciseType": WORKOUT_NAMES.get(name, name),
+        "activeDuration": f"{max(0, round((end - start).total_seconds()))}s",
+        "metricsSummary": summary,
+        "interval": _interval(start, end),
+    }
+
+
+def heart_rates_between(token: str, start: datetime, end: datetime) -> dict[datetime, int]:
+    try:
+        readings = read_all(token, "heartrate", {
+            "start_datetime": start.astimezone(UTC).isoformat(), "end_datetime": end.astimezone(UTC).isoformat(),
+        })
+    except requests.HTTPError as exc:
+        # Heart rate is a separate permission, and the rest works without it.
+        if exc.response.status_code in (401, 403):
+            return {}
+        raise
+    by_time = {datetime.fromisoformat(reading["timestamp"]): reading["bpm"] for reading in readings}
+    return {moment: bpm for moment, bpm in by_time.items() if start <= moment <= end}
+
+
+def refresh_oura_stats(workout, token: str) -> None:
+    """Numbers for a workout timed in the app.
+
+    Oura only has heart rate by the minute. Calories and distance come from the workouts it recorded during this
+    one, and it has no steps for part of a day.
+    """
+    from .checkins import exercise_sessions
+    from .timed_workouts import session_span
+    from .workout_stats import save_stats
+    from .workouts import workout_results
+
+    end = workout.ended_at or timezone.now()
+    totals = {"steps": None, "calories": None, "distance": None}
+    days = workout.started_at.date() - timedelta(days=1), end.date() + timedelta(days=1)
+    for _, _, session in exercise_sessions([workout.user_id], *days):
+        span = session_span(session)
+        if span is None or not workout.started_at <= span[0] + (span[1] - span[0]) / 2 <= end:
+            continue
+        results = workout_results(session)
+        for name in ("calories", "distance"):
+            if results[name] is not None:
+                totals[name] = round((totals[name] or 0) + results[name], 2)
+    save_stats(workout, totals, heart_rates_between(token, workout.started_at, end))
+
+
 def sync_oura(user, start_day: date, end_day: date) -> int:
-    from .services import catch_up_start
+    from .services import catch_up_start, store_workouts
+    from .workout_autoend import end_forgotten_workout
+    from .workout_stats import refresh_recent_stats
 
     # Syncing a few days after a longer gap must not hide the days in between.
     leaves_no_gap = start_day <= catch_up_start(user, end_day)
@@ -124,9 +192,13 @@ def sync_oura(user, start_day: date, end_day: date) -> int:
     try:
         activities = documents(token, "daily_activity", start_day, end_day)
         sleeps = documents(token, "sleep", start_day, end_day)
+        workouts = documents(token, "workout", start_day, end_day)
     except requests.HTTPError as exc:
+        if exc.response.status_code == 403:
+            raise ValueError("Oura refused access to your data. Check that your Oura Membership is active, then "
+                             "reconnect Oura and allow every permission.") from exc
         if exc.response.status_code == 401 and mark_token_rejected(user, token):
-            raise OuraReconnectRequired("Oura access was removed. Reconnect your Oura account.") from exc
+            raise OuraReconnectRequired("Oura access was removed. Reconnect Oura and allow every permission.") from exc
         raise
 
     values = {}
@@ -149,10 +221,21 @@ def sync_oura(user, start_day: date, end_day: date) -> int:
         user=user, data_type="sleep", source="oura", recorded_on__range=(start_day, end_day),
     ).exclude(recorded_on__in=sleeps_by_day).delete()
 
+    workouts_by_day = {start_day + timedelta(days=offset): [] for offset in range((end_day - start_day).days + 1)}
+    for workout in sorted(workouts, key=lambda item: datetime.fromisoformat(item["start_datetime"])):
+        workouts_by_day[date.fromisoformat(workout["day"])].append(workout_session(workout))
+    stored = len(values) + store_workouts(user, workouts_by_day, "oura")
+
     if leaves_no_gap:
         connection = OuraConnection.objects.filter(user=user).first()
         if connection and (connection.synced_through is None or end_day > connection.synced_through):
             connection.synced_through = end_day
             # Only this field, so a token refreshed meanwhile is kept.
             connection.save(update_fields=["synced_through", "updated_at"])
-    return len(values)
+    try:
+        end_forgotten_workout(user)
+        refresh_recent_stats(user, token, refresh_oura_stats)
+    except Exception as exc:
+        # The health data is already stored, and the next sync checks the workout again.
+        logger.warning("Updating the timed workout failed (%s)", type(exc).__name__)
+    return stored

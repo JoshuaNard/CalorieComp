@@ -1,16 +1,18 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import Mock, patch
 
 import requests
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from ..competition import metric_value
-from ..models import GoogleHealthConnection, HealthRecord, OuraConnection
+from ..models import GoogleHealthConnection, HealthRecord, OuraConnection, Workout, WorkoutCheckIn
 from ..oura import OuraReconnectRequired
-from ..services import catch_up_start, encrypt_token, sync_daily_health
+from ..services import catch_up_start, encrypt_token, store_workouts, sync_daily_health
 
 User = get_user_model()
 DAY = date(2026, 12, 20)
@@ -33,15 +35,21 @@ def night(day=DAY, **fields):
     }
 
 
-class OuraSyncTests(TestCase):
+def run(start, minutes=30, **fields):
+    return {"day": start.date().isoformat(), "activity": "running", "calories": 300.0, "distance": 5000.0,
+            "start_datetime": start.isoformat(), "end_datetime": (start + timedelta(minutes=minutes)).isoformat(), **fields}
+
+
+class OuraTestCase(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="jordan")
         self.connection = OuraConnection.objects.create(
             user=self.user, access_token_encrypted=encrypt_token("access"),
             refresh_token_encrypted=encrypt_token("refresh"), token_expiry=timezone.now() + timedelta(days=1),
         )
-        self.responses = {"daily_activity": [activity()], "sleep": [night()]}
+        self.responses = {"daily_activity": [activity()], "sleep": [night()], "workout": [], "heartrate": []}
         self.status = 200
+        self.statuses = {}
         patcher = patch("health.oura_sync.requests.get", side_effect=self.respond)
         self.get = patcher.start()
         self.addCleanup(patcher.stop)
@@ -50,8 +58,9 @@ class OuraSyncTests(TestCase):
         """Serves one document a page."""
         found = self.responses[url.rsplit("/", 1)[1]]
         page = int(params.get("next_token", 0))
-        response = Mock(status_code=self.status)
-        if self.status >= 400:
+        status = self.statuses.get(url.rsplit("/", 1)[1], self.status)
+        response = Mock(status_code=status)
+        if status >= 400:
             response.raise_for_status.side_effect = requests.HTTPError(response=response)
         response.json.return_value = {
             "data": found[page:page + 1], "next_token": str(page + 1) if page + 1 < len(found) else None,
@@ -61,8 +70,10 @@ class OuraSyncTests(TestCase):
     def record(self, data_type, day=DAY):
         return HealthRecord.objects.get(user=self.user, data_type=data_type, recorded_on=day)
 
+
+class OuraSyncTests(OuraTestCase):
     def test_stores_activity_the_competition_can_score(self):
-        self.assertEqual(sync_daily_health(self.user, DAY, DAY), 5)
+        self.assertEqual(sync_daily_health(self.user, DAY, DAY), 6)
         self.assertEqual(metric_value(self.record("steps")), 8000)
         self.assertEqual(metric_value(self.record("distance")), 6.5)
         self.assertEqual(metric_value(self.record("active-energy-burned")), 420)
@@ -165,3 +176,102 @@ class OuraSyncTests(TestCase):
         OuraConnection.objects.update(needs_reconnect=True)
         call_command("watch_workouts", "--once")
         sync.assert_not_called()
+
+
+class OuraWorkoutTests(OuraTestCase):
+    def setUp(self):
+        super().setUp()
+        self.now = timezone.now()
+        self.today = self.now.date()
+
+    def sync(self):
+        return sync_daily_health(self.user, self.today - timedelta(days=1), self.today)
+
+    def timed(self, minutes_ago, *, ended=None, **fields):
+        return Workout.objects.create(
+            user=self.user, started_at=self.now - timedelta(minutes=minutes_ago), exercise_type="RUNNING",
+            ended_at=self.now - timedelta(minutes=ended) if ended is not None else None, **fields,
+        )
+
+    def test_workouts_count_in_the_competition(self):
+        start = datetime.fromisoformat(f"{DAY}T18:00:00-05:00")
+        self.responses["workout"] = [
+            run(start, activity="strengthTraining", distance=None), run(start - timedelta(hours=8), activity="cycling"),
+        ]
+        sync_daily_health(self.user, DAY - timedelta(days=1), DAY)
+        sessions = self.record("exercise").value["sessions"]
+        self.assertEqual([session["exerciseType"] for session in sessions], ["BIKING", "STRENGTH_TRAINING"])
+        self.assertEqual(sessions[0]["metricsSummary"], {"caloriesKcal": 300.0, "distanceMillimeters": 5000000})
+        self.assertNotIn("distanceMillimeters", sessions[1]["metricsSummary"])
+        self.assertEqual(metric_value(self.record("exercise")), 60)
+        self.assertEqual(metric_value(self.record("exercise", DAY - timedelta(days=1))), 0)
+
+    def test_empty_days_keep_workouts_from_the_other_provider(self):
+        google = {"sessions": [{"activeDuration": "600s"}]}
+        HealthRecord.objects.create(user=self.user, data_type="exercise", recorded_on=DAY, value=google)
+        sync_daily_health(self.user, DAY, DAY)
+        self.assertEqual(self.record("exercise").value, google)
+        # And the other way round, after going back to Google Health.
+        HealthRecord.objects.update(source="oura")
+        store_workouts(self.user, {DAY: []}, "google_health")
+        self.assertEqual(self.record("exercise").value, google)
+
+    def test_a_workout_removed_in_oura_is_removed_here(self):
+        self.responses["workout"] = [run(datetime.fromisoformat(f"{DAY}T18:00:00-05:00"))]
+        sync_daily_health(self.user, DAY, DAY)
+        self.responses["workout"] = []
+        sync_daily_health(self.user, DAY, DAY)
+        self.assertEqual(self.record("exercise").value, {"sessions": []})
+
+    @patch("health.checkins.notify_checkin")
+    def test_a_recent_workout_asks_for_photos_once(self, notify):
+        self.responses["workout"] = [run(self.now - timedelta(minutes=50))]
+        with self.captureOnCommitCallbacks(execute=True):
+            self.sync()
+            self.sync()
+        self.assertEqual(WorkoutCheckIn.objects.get().exercise_type, "RUNNING")
+        notify.assert_called_once()
+
+    def test_stats_for_a_timed_workout(self):
+        workout = self.timed(40, ended=5)
+        self.responses["workout"] = [run(self.now - timedelta(minutes=38)), run(self.now - timedelta(minutes=100))]
+        self.responses["heartrate"] = [
+            {"timestamp": (self.now - timedelta(minutes=ago)).isoformat(), "bpm": bpm, "source": "workout"}
+            for ago, bpm in ((60, 190), (30, 120), (10, 150))
+        ]
+        self.sync()
+        workout.refresh_from_db()
+        self.assertEqual({key: workout.stats[key] for key in ("steps", "calories", "distance")},
+                         {"steps": None, "calories": 300, "distance": 5})
+        heart_rate = workout.stats["heart_rate"]
+        self.assertEqual((heart_rate["latest"], heart_rate["average"], heart_rate["max"]), (150, 135, 150))
+
+    def test_stats_work_without_the_heart_rate_permission(self):
+        workout = self.timed(40)
+        self.statuses["heartrate"] = 403
+        self.sync()
+        workout.refresh_from_db()
+        self.assertIsNone(workout.stats["heart_rate"])
+        self.connection.refresh_from_db()
+        self.assertFalse(self.connection.needs_reconnect)
+
+    def test_opening_a_workout_fetches_from_oura(self):
+        workout = self.timed(40)
+        self.responses["heartrate"] = [{"timestamp": self.now.isoformat(), "bpm": 99, "source": "awake"}]
+        client = APIClient()
+        client.force_authenticate(self.user)
+        body = client.post(reverse("workout-stats", args=[workout.pk])).json()
+        self.assertEqual((body["stats"]["heart_rate"]["latest"], body["stats_failed"]), (99, False))
+        self.statuses["heartrate"] = 503
+        self.assertTrue(client.post(reverse("workout-stats", args=[workout.pk])).json()["stats_failed"])
+
+    def test_only_a_long_pause_ends_a_forgotten_workout(self):
+        workout = self.timed(300)
+        self.sync()
+        workout.refresh_from_db()
+        self.assertIsNone(workout.ended_at)
+        paused = self.now - timedelta(hours=3)
+        Workout.objects.update(paused_at=paused)
+        self.sync()
+        workout.refresh_from_db()
+        self.assertEqual(workout.ended_at, paused)

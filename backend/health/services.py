@@ -367,10 +367,29 @@ def _date_from_sleep(point: dict) -> date | None:
     return None
 
 
-def sync_exercise_sessions(user, access_token, start_day, end_day, *, record_empty_days=True):
+def store_workouts(user, sessions_by_day: dict[date, list[dict]], source: str, *, record_empty_days=True) -> int:
+    """Save each day's workouts and match them to check-ins, prompting for photos of a new one."""
     from .checkins import prompt_for_synced_workout
 
+    # Someone who switched providers keeps the workouts the other one recorded.
+    from_another_source = set(HealthRecord.objects.filter(
+        user=user, data_type="exercise", recorded_on__in=sessions_by_day,
+    ).exclude(source=source).values_list("recorded_on", flat=True))
     stored = 0
+    for day, sessions in sessions_by_day.items():
+        if not sessions and (not record_empty_days or day in from_another_source):
+            continue
+        HealthRecord.objects.update_or_create(
+            user=user, data_type="exercise", recorded_on=day,
+            defaults={"value": {"sessions": sessions}, "source": source},
+        )
+        for session in sessions:
+            prompt_for_synced_workout(user, session)
+        stored += 1
+    return stored
+
+
+def sync_exercise_sessions(user, access_token, start_day, end_day, *, record_empty_days=True):
     sessions_by_day = {
         start_day + timedelta(days=offset): []
         for offset in range((end_day - start_day).days + 1)
@@ -394,17 +413,7 @@ def sync_exercise_sessions(user, access_token, start_day, end_day, *, record_emp
                 continue
         if day in sessions_by_day:
             sessions_by_day[day].append(session)
-    for day, sessions in sessions_by_day.items():
-        if not sessions and not record_empty_days:
-            continue
-        HealthRecord.objects.update_or_create(
-            user=user, data_type="exercise", recorded_on=day,
-            defaults={"value": {"sessions": sessions}, "source": "google_health"},
-        )
-        for session in sessions:
-            prompt_for_synced_workout(user, session)
-        stored += 1
-    return stored
+    return store_workouts(user, sessions_by_day, "google_health", record_empty_days=record_empty_days)
 
 
 # The longest gap a catch-up sync fills, so one sync after a long break can't run too long.
