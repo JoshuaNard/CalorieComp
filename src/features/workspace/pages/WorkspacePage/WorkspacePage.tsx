@@ -48,8 +48,10 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const { setPreference: setThemePreference } = useTheme()
   const [googleLinked, setGoogleLinked] = useState(false)
   const [oura, setOura] = useState<OuraStatus>({ available: false, connected: false })
-  // Oura replaces Google Health while it's connected, so only sync from Google without it.
-  const connected = googleLinked && !oura.connected
+  // Oura replaces Google Health while it's connected.
+  const usingGoogle = googleLinked && !oura.connected
+  // Whether there's a source to sync from now. Oura can't sync while it needs reconnecting.
+  const connected = usingGoogle || (oura.connected && !oura.needs_reconnect)
   const [mockData, setMockData] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -66,7 +68,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [competitionRefresh, setCompetitionRefresh] = useState(0)
-  const importOnLoad = useRef(new URLSearchParams(window.location.search).get('google_health') === 'connected')
+  const importOnLoad = useRef(['google_health', 'oura'].some(key => new URLSearchParams(window.location.search).get(key) === 'connected'))
   // Shared by every kind of sync: an automatic sync skips while another runs, and one you ask for waits its turn.
   const inFlight = useRef<Promise<unknown> | null>(null)
   const lastSync = useRef(0)
@@ -102,7 +104,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
     }
   }, [])
 
-  /** Loads stored records, syncing the given dates from Google first. With no start, the server picks up from the last sync. A quiet sync shows no spinner, message or error. */
+  /** Loads stored records, syncing the given dates from Google Health or Oura first. With no start, the server picks up from the last sync. A quiet sync shows no spinner, message or error. */
   const loadHealth = useCallback(async (range?: Partial<HealthDateRange>, { quiet = false } = {}) => {
     const load = async () => {
       // Loading stored records keeps the result of linking an account on screen.
@@ -178,8 +180,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
     }
     const ouraStatus = new URLSearchParams(window.location.search).get('oura')
     if (ouraStatus) window.history.replaceState({}, '', window.location.pathname)
-    if (ouraStatus === 'connected') setMessage('Oura connected.')
-    else if (ouraStatus) {
+    if (ouraStatus && ouraStatus !== 'connected') {
       const linkErrors: Record<string, string> = {
         denied: 'Oura authorization was cancelled. You can try again.',
         expired: 'Connecting Oura took too long or was started in another browser. Try again.',
@@ -203,7 +204,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       setFriends(friendList.friends)
       setRequests(friendRequests)
       if (status.connected || status.mock_data || ouraConnection.connected) {
-        const shouldImport = status.connected && !ouraConnection.connected && importOnLoad.current
+        const shouldImport = (status.connected || ouraConnection.connected) && importOnLoad.current
         importOnLoad.current = false
         void loadHealth(shouldImport ? healthPeriodRange(localHealthDate(new Date()), { days: 30, page: 0 }) : undefined)
       }
@@ -383,8 +384,9 @@ function WorkspacePage({ token, onSignOut }: Props) {
               : <HealthRecords records={records} endDate={today} period={period} onPeriodChange={setPeriod}/>)}
           </div>
           {(connected || oura.connected) && <div className="workspace-sidebar">
-            {connected && <GoogleHealthCard connected busy={busy} onConnect={connectGoogleHealth} onSync={syncSelectedPeriod} syncLabel={syncLabel}/>}
-            <OuraCard status={oura} busy={busy} googleLinked={googleLinked} onConnect={connectOura} onDisconnect={disconnectOura}/>
+            {usingGoogle && <GoogleHealthCard connected busy={busy} onConnect={connectGoogleHealth} onSync={syncSelectedPeriod} syncLabel={syncLabel}/>}
+            <OuraCard status={oura} busy={busy} googleLinked={googleLinked} onConnect={connectOura} onDisconnect={disconnectOura}
+              onSync={syncSelectedPeriod} syncLabel={syncLabel}/>
           </div>}
         </div>
         <p className="privacy-note">Choose which goal totals and workout summaries you share with accepted friends in your competition and Friends settings.</p>

@@ -2,8 +2,10 @@ import logging
 from datetime import timedelta
 from time import sleep
 
+from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections
+from django.db.models import Q
 from django.utils import timezone
 
 from health.models import GoogleHealthConnection, Workout, WorkoutPushSubscription
@@ -18,15 +20,13 @@ def sync_everyone():
 
     Runs after workout detection so a long or failed sync doesn't hold up notifications.
     """
-    linked = GoogleHealthConnection.objects.in_use().filter(user__is_active=True).order_by("pk")
-    for pk in list(linked.values_list("pk", flat=True)):
+    uses_google = Q(google_health_connection__isnull=False, oura_connection__isnull=True)
+    # Oura accounts waiting to be reconnected can't sync until their owner does that.
+    uses_oura = Q(oura_connection__needs_reconnect=False)
+    today = timezone.localdate()
+    for user in get_user_model().objects.filter(uses_google | uses_oura, is_active=True).order_by("pk"):
         try:
-            # Loaded one at a time, so an account relinked during a long pass keeps its new tokens.
-            connection = linked.select_related("user").filter(pk=pk).first()
-            if connection is None:
-                continue
-            today = timezone.localdate()
-            sync_daily_health(connection.user, catch_up_start(connection.user, today), today)
+            sync_daily_health(user, catch_up_start(user, today), today)
         except Exception as exc:
             logger.warning("Background sync failed for a linked account (%s)", type(exc).__name__)
 

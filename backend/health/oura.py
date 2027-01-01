@@ -113,6 +113,17 @@ def is_configured() -> bool:
     return bool(settings.OURA_CLIENT_ID and settings.OURA_CLIENT_SECRET)
 
 
+def mark_token_rejected(user, token: str) -> bool:
+    """Record that Oura refused this access token. False if it has since been replaced, so nothing is wrong."""
+    with transaction.atomic():
+        connection = OuraConnection.objects.select_for_update().filter(user=user).first()
+        if connection is None or decrypt_token(connection.access_token_encrypted) != token:
+            return False
+        connection.needs_reconnect = True
+        connection.save(update_fields=["needs_reconnect", "updated_at"])
+        return True
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def oura_connect(request):

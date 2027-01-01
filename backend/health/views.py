@@ -52,7 +52,7 @@ def _api_errors(view):
             return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception:
             return Response(
-                {"error": "The Google Health request failed. Check configuration and try again."},
+                {"error": "The health data request failed. Try again shortly."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
@@ -357,7 +357,10 @@ def google_health_status(request):
 @permission_classes([IsAuthenticated])
 @_api_errors
 def google_health_sync(request):
-    """Sync the given dates. Without a start, sync everything since the last sync."""
+    """Sync the given dates from whichever provider the user has connected, despite the URL.
+
+    Without a start, sync everything since the last sync.
+    """
     try:
         end_day = date.fromisoformat(request.data.get("end", ""))
         start_day = (

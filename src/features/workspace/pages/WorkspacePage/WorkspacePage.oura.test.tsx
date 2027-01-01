@@ -37,25 +37,31 @@ describe('WorkspacePage with Oura', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/providers/oura/connect/', expect.objectContaining({ method: 'POST' }))
   })
 
-  it('lets someone in with only Oura and never syncs from Google', async () => {
+  it('imports 30 days after connecting Oura, and offers to sync', async () => {
     window.history.replaceState({}, '', '/?oura=connected')
-    const { paths } = workspace({ google: false, oura: { available: true, connected: true, needs_reconnect: false } })
-    expect(await screen.findByRole('heading', { name: 'Health overview' })).toBeInTheDocument()
-    await waitFor(() => expect(paths().some(path => path.includes('/health-data/?'))).toBe(true))
-    expect(screen.getByText('Oura connected.')).toBeInTheDocument()
+    const { fetchMock } = workspace({ google: false, oura: { available: true, connected: true, needs_reconnect: false } })
+    expect(await screen.findByText('Synced 1 daily health records.')).toBeInTheDocument()
     expect(window.location.search).toBe('')
+    const sync = fetchMock.mock.calls.find(([path]) => String(path).endsWith('/sync/'))!
+    const { start, end } = JSON.parse(String(sync[1]?.body))
+    expect((Date.parse(end) - Date.parse(start)) / 86400000).toBe(29)
     expect(screen.queryByRole('heading', { name: 'Google Health' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sync today' })).toBeInTheDocument()
+  })
+
+  it('shows stored records without syncing while Oura needs reconnecting', async () => {
+    const { paths } = workspace({ google: true, oura: { available: true, connected: true, needs_reconnect: true } })
+    expect(await screen.findByRole('button', { name: 'Reconnect' })).toBeInTheDocument()
+    await waitFor(() => expect(paths().some(path => path.includes('/health-data/?'))).toBe(true))
     expect(paths()).not.toContain('/api/providers/google-health/sync/')
   })
 
-  it('goes back to syncing from Google after Oura is disconnected', async () => {
-    const { paths } = workspace({ google: true, oura: { available: true, connected: true, needs_reconnect: false } })
+  it('goes back to Google Health after Oura is disconnected', async () => {
+    workspace({ google: true, oura: { available: true, connected: true, needs_reconnect: false } })
     fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
-    expect(paths()).not.toContain('/api/providers/google-health/sync/')
     await screen.findByText('Disconnect Oura?')
     fireEvent.click(screen.getAllByRole('button', { name: 'Disconnect' }).at(-1)!)
     expect(await screen.findByRole('heading', { name: 'Google Health' })).toBeInTheDocument()
-    await waitFor(() => expect(paths()).toContain('/api/providers/google-health/sync/'))
   })
 
   it('keeps a failed Oura link visible for someone already using Google Health', async () => {

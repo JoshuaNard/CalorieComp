@@ -14,7 +14,7 @@ from django.utils import timezone
 from google.auth.exceptions import RefreshError
 from google_auth_oauthlib.flow import Flow
 
-from .models import GoogleHealthConnection, HealthRecord
+from .models import GoogleHealthConnection, HealthRecord, OuraConnection
 
 logger = logging.getLogger(__name__)
 
@@ -409,10 +409,16 @@ def sync_exercise_sessions(user, access_token, start_day, end_day, *, record_emp
 
 # The longest gap a catch-up sync fills, so one sync after a long break can't run too long.
 CATCH_UP_DAYS = 30
+# Oura only uploads sleep when its app is opened, so a night can arrive days after the days around it were synced.
+OURA_RECHECK_DAYS = 7
 
 
 def catch_up_start(user, end_day: date) -> date:
     """The first day to sync so nothing since the last sync is missed: at least yesterday, at most 30 days."""
+    earliest = end_day - timedelta(days=CATCH_UP_DAYS - 1)
+    oura = OuraConnection.objects.filter(user=user).first()
+    if oura:
+        return max(earliest, min(oura.synced_through or earliest, end_day - timedelta(days=OURA_RECHECK_DAYS - 1)))
     connection = GoogleHealthConnection.objects.filter(user=user).first()
     last = connection.synced_through if connection else None
     if last is None:
@@ -421,11 +427,12 @@ def catch_up_start(user, end_day: date) -> date:
         last = HealthRecord.objects.filter(user=user, source="google_health").exclude(
             data_type="exercise",
         ).order_by("-recorded_on").values_list("recorded_on", flat=True).first()
-    earliest = end_day - timedelta(days=CATCH_UP_DAYS - 1)
     return max(earliest, min(last or earliest, end_day - timedelta(days=1)))
 
 
 def sync_daily_health(user, start_day: date, end_day: date) -> int:
+    """Import these days from Oura if it's connected, and otherwise from Google Health."""
+    from .oura_sync import sync_oura
     from .workout_autoend import end_forgotten_workout
     from .workout_stats import refresh_recent_stats
 
@@ -433,6 +440,8 @@ def sync_daily_health(user, start_day: date, end_day: date) -> int:
         raise ValueError("start must be on or before end")
     if (end_day - start_day).days > 89:
         raise ValueError("A sync range cannot exceed 90 days")
+    if OuraConnection.objects.filter(user=user).exists():
+        return sync_oura(user, start_day, end_day)
     connection = GoogleHealthConnection.objects.in_use().filter(user=user).first()
     if connection is None:
         raise ValueError("No Google Health account is connected")

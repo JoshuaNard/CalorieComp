@@ -41,6 +41,8 @@ class OuraConnection(TimestampedModel):
     token_expiry = models.DateTimeField()
     # Oura rejected the stored refresh token, so only linking again can restore access.
     needs_reconnect = models.BooleanField(default=False)
+    # As for Google Health: every day up to this one has been synced.
+    synced_through = models.DateField(null=True, blank=True)
 
 
 class GoogleAccount(models.Model):

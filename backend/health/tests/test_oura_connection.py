@@ -12,10 +12,9 @@ from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
-from ..management.commands.watch_workouts import sync_everyone
 from ..models import GoogleHealthConnection, OuraConnection
 from ..oura import OuraReconnectRequired, access_token_for
-from ..services import decrypt_token, encrypt_token, sync_daily_health
+from ..services import decrypt_token, encrypt_token
 
 User = get_user_model()
 
@@ -188,8 +187,7 @@ class OuraConnectionTests(TestCase):
         self.connect()
         self.assertEqual(self.client.get(reverse("competition")).status_code, 200)
 
-    @patch("health.management.commands.watch_workouts.sync_daily_health")
-    def test_oura_replaces_google_health_until_disconnected(self, sync):
+    def test_oura_replaces_google_health_until_disconnected(self):
         scope = "https://www.googleapis.com/auth/googlehealth.sleep.readonly"
         GoogleHealthConnection.objects.create(
             user=self.user, health_user_id="health", access_token_encrypted="unused", granted_scopes=[scope],
@@ -201,13 +199,7 @@ class OuraConnectionTests(TestCase):
 
         self.assertIn("sleep", google_metrics())
         connection = self.connect()
-        sync_everyone()
-        sync.assert_not_called()
         self.assertEqual(google_metrics(), [])
-        today = timezone.localdate()
-        with self.assertRaisesMessage(ValueError, "No Google Health account is connected"):
-            sync_daily_health(self.user, today, today)
-
+        self.assertFalse(GoogleHealthConnection.objects.in_use().exists())
         connection.delete()
-        sync_everyone()
-        sync.assert_called_once()
+        self.assertIn("sleep", google_metrics())
