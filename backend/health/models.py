@@ -26,6 +26,15 @@ class GoogleHealthConnection(TimestampedModel):
     synced_through = models.DateField(null=True, blank=True)
 
 
+class OuraConnection(TimestampedModel):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="oura_connection")
+    access_token_encrypted = models.TextField()
+    refresh_token_encrypted = models.TextField()
+    token_expiry = models.DateTimeField()
+    # Oura rejected the stored refresh token, so only linking again can restore access.
+    needs_reconnect = models.BooleanField(default=False)
+
+
 class GoogleAccount(models.Model):
     needs_username = models.BooleanField(default=False)
     subject = models.CharField(max_length=255, unique=True)

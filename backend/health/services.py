@@ -117,7 +117,7 @@ def decrypt_token(token: str) -> str:
     try:
         return _fernet().decrypt(token.encode("ascii")).decode("utf-8")
     except (InvalidToken, ValueError) as exc:
-        raise ValueError("Stored Google Health token could not be decrypted") from exc
+        raise ValueError("Stored token could not be decrypted") from exc
 
 
 def _stored_expiry(expiry):
