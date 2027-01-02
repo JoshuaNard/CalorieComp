@@ -12,20 +12,6 @@
       "count": 1
     }
   },
-  "src/features/workspace/components/CompetitionPanel/CompetitionInsights.tsx": {
-    "@stylistic/max-len": {
-      "count": 2
-    },
-    "local/require-test": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    },
-    "react/no-multi-comp": {
-      "count": 1
-    }
-  },
   "src/features/workspace/components/CompetitionPanel/CompetitionPanel.test.tsx": {
     "@stylistic/max-len": {
       "count": 8
@@ -45,37 +31,6 @@
       "count": 1
     },
     "max-statements": {
-      "count": 1
-    }
-  },
-  "src/features/workspace/components/CompetitionPanel/Competitors.tsx": {
-    "@stylistic/max-len": {
-      "count": 14
-    },
-    "local/require-test": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    },
-    "react/no-multi-comp": {
-      "count": 4
-    }
-  },
-  "src/features/workspace/components/CompetitionPanel/GoalRings.tsx": {
-    "@stylistic/max-len": {
-      "count": 1
-    },
-    "local/require-test": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    },
-    "react/no-multi-comp": {
       "count": 1
     }
   },
