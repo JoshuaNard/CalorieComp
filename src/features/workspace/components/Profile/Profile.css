@@ -35,3 +35,11 @@
 .profile-password .personal-profile-form { padding: 0; }
 .profile-password .personal-profile-form .ant-btn { justify-self: start; }
 .personal-profile-form .optional { font-weight: 500; color: var(--muted-foreground); }
+
+.profile-page { width: min(100%, 640px); margin: 0 auto; padding: 8px 20px 20px; border-radius: 20px; background: var(--card); }
+.profile-page .profile-appearance, .profile-page .profile-password { margin-top: 16px; }
+.profile-page .profile-sign-out { margin-top: 24px; }
+
+@media (max-width: 600px) {
+  .profile-page { padding: 8px 14px 16px; border-radius: 16px; }
+}

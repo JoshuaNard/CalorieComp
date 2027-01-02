@@ -36,6 +36,8 @@ type Overview = {
 }
 type Props = {
   token: string
+  /** Changes when a workout or sync may have changed the feed. */
+  refreshVersion?: number
   username?: string
   friends: FriendSummary[]
   incoming: FriendRequest[]
@@ -313,14 +315,13 @@ function FriendOverview({ token, username, onBack }: { token: string; username: 
   )
 }
 
-export function FriendsSocial({ token, username, friends, incoming, outgoing, busy, onAdd, onRespond }: Props) {
+export function FriendsSocial({ token, username, refreshVersion, friends, incoming, outgoing, busy, onAdd, onRespond }: Props) {
   const [tab, setTab] = useState<'Activity' | 'Manage friends'>('Activity')
   const [feed, setFeed] = useState<Feed | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const requestId = useRef(0)
-  const root = useRef<HTMLElement>(null)
 
   const load = useCallback(async (shareActivity?: boolean) => {
     const id = ++requestId.current
@@ -340,9 +341,9 @@ export function FriendsSocial({ token, username, friends, incoming, outgoing, bu
     }
   }, [token])
 
-  useEffect(() => { void load() }, [load, friends])
+  useEffect(() => { void load() }, [load, friends, refreshVersion])
   useEffect(() => {
-    if (root.current?.parentElement) root.current.parentElement.scrollTop = 0
+    window.scrollTo(0, 0)
   }, [tab, selected])
 
   async function removeCheckin(id: number) {
@@ -355,11 +356,7 @@ export function FriendsSocial({ token, username, friends, incoming, outgoing, bu
   }
 
   return (
-    <section
-      ref={root}
-      className="friends-social"
-      aria-label="Friends social activity"
-    >
+    <section className="friends-social" aria-label="Friends social activity">
       <div className="social-navigation">
         <Segmented<'Activity' | 'Manage friends'>
           options={['Activity', { label: incoming.length ? `Manage friends (${incoming.length})` : 'Manage friends', value: 'Manage friends' }]}

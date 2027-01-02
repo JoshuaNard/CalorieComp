@@ -12,10 +12,7 @@ function renderToolbar(canSync: boolean, disabled = false) {
       mockData
       disabled={disabled}
       canSync={canSync}
-      {...actions}
-    >
-      <button type="button">Check in</button>
-    </CompetitionToolbar>,
+      {...actions}/>,
   )
 
   return actions
@@ -25,7 +22,6 @@ describe('CompetitionToolbar', () => {
   it('shows the dates and runs each action', () => {
     const { onRefresh, onOpenSettings, onCustomize } = renderToolbar(true)
     expect(screen.getByText(/Last 7 days/)).toHaveTextContent('Last 7 days · Sample data · Dec 13 – Dec 19')
-    expect(screen.getByRole('button', { name: 'Check in' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Sync your data' }))
     expect(onRefresh).toHaveBeenCalledOnce()
     fireEvent.click(screen.getByRole('button', { name: 'Goals & friends' }))

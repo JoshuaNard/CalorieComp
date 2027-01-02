@@ -19,14 +19,18 @@ type Props = {
   token: string
   /** Changes when a workout begins, and after each sync, which may have ended a forgotten one. */
   refreshVersion?: number
+  /** Whether the workout is open on screen. */
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** Called with the workout in progress as it changes, and null without one. */
+  onActiveChange?: (workout: Workout | null) => void
   /** Called after a workout changes, since it shows in the feed and the competition. */
   onChange?: () => void
 }
 
-/** The floating button for the workout in progress, and the screen it opens. */
-export function WorkoutSession({ token, refreshVersion, onChange }: Props) {
+/** The screen for the workout in progress, and a floating notice when one has ended by itself. */
+export function WorkoutSession({ token, refreshVersion, open, onOpenChange, onActiveChange, onChange }: Props) {
   const [workout, setWorkout] = useState<Workout | null>(null)
-  const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -56,7 +60,13 @@ export function WorkoutSession({ token, refreshVersion, onChange }: Props) {
 
   const id = workout?.id
   const ended = Boolean(workout?.ended_at)
-  const ticking = workout !== null && !ended && !workout.paused_at
+  const active = workout !== null && !ended
+  const ticking = active && !workout.paused_at
+
+  useEffect(() => {
+    onActiveChange?.(active ? workout : null)
+  }, [active, workout, onActiveChange])
+
   // The timer counts from the start time, so it stays right after the phone sleeps.
   useEffect(() => {
     if (!ticking) return
@@ -105,7 +115,7 @@ export function WorkoutSession({ token, refreshVersion, onChange }: Props) {
       setEditing(false)
       setNow(Date.now())
       setWorkout(updated ?? null)
-      if (!updated) setOpen(false)
+      if (!updated) onOpenChange(false)
       onChange?.()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not update your workout.')
@@ -115,7 +125,7 @@ export function WorkoutSession({ token, refreshVersion, onChange }: Props) {
   }
 
   function close() {
-    setOpen(false)
+    onOpenChange(false)
     setEditing(false)
     setError('')
 
@@ -143,15 +153,14 @@ export function WorkoutSession({ token, refreshVersion, onChange }: Props) {
 
   return (
     <>
-      {!open && (
+      {!open && ended && (
         <Button
           type="primary"
           className="workout-floating"
           icon={<Activity size={17}/>}
-          onClick={() => { setNow(Date.now()); setOpen(true) }}
+          onClick={() => { setNow(Date.now()); onOpenChange(true) }}
         >
-          {ended ? 'Workout ended' : 'View workout'}
-          {!ended && <span className="workout-floating-time">{elapsedLabel(workout, now)}</span>}
+          Workout ended
         </Button>
       )}
 

@@ -6,7 +6,6 @@ import { DailyPace } from '@/features/workspace/components/CompetitionInsights/D
 import { Highlights } from '@/features/workspace/components/CompetitionInsights/Highlights'
 import { CompetitorCards } from '@/features/workspace/components/Competitors/CompetitorCards'
 import { CompetitorDetail } from '@/features/workspace/components/Competitors/CompetitorDetail'
-import { WorkoutCheckIn } from '@/features/workspace/components/WorkoutCheckIn/WorkoutCheckIn'
 import { WorkoutFeed } from '@/features/workspace/components/WorkoutFeed/WorkoutFeed'
 import type { FriendSummary } from '@/features/workspace/types'
 import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
@@ -31,14 +30,12 @@ type Props = {
   syncing?: boolean
   refreshVersion?: number
   onSync?: () => Promise<void>
-  onWorkoutChange?: () => void
 }
 
-export function CompetitionPanel({ token, username, friends, mockData, syncing, refreshVersion, onSync, onWorkoutChange }: Props) {
+export function CompetitionPanel({ token, username, friends, mockData, syncing, refreshVersion, onSync }: Props) {
   const { competition, selected, setSelected, busy, error, load } = useCompetition(token, refreshVersion)
   const [draft, setDraft] = useState<Preferences | null>(null)
   const [dialog, setDialog] = useState<'settings' | 'customize' | null>(null)
-  const [feedVersion, setFeedVersion] = useState(0)
   const [competitor, setCompetitor] = useState<string | null>(null)
 
   if (!competition) return (
@@ -62,12 +59,6 @@ export function CompetitionPanel({ token, username, friends, mockData, syncing, 
     if (await load(preferences)) setDialog(current => current === dialog ? null : current)
   }
 
-  const workoutChanged = () => {
-    setFeedVersion(value => value + 1)
-    void load()
-    onWorkoutChange?.()
-  }
-
   const sections: Record<SectionKey, ReactNode> = {
     summary: you && (
       <WeeklyProgress
@@ -86,7 +77,7 @@ export function CompetitionPanel({ token, username, friends, mockData, syncing, 
       <WorkoutFeed
         token={token}
         username={username}
-        refreshVersion={(refreshVersion ?? 0) + feedVersion}
+        refreshVersion={refreshVersion}
         only={view.feed_scope === 'competitors' ? participants.map(person => person.username) : undefined}/>
     ),
     highlights: (
@@ -137,13 +128,7 @@ export function CompetitionPanel({ token, username, friends, mockData, syncing, 
         canSync={Boolean(onSync)}
         onRefresh={() => void (onSync ? onSync() : load())}
         onOpenSettings={openSettings}
-        onCustomize={() => setDialog('customize')}
-      >
-        <WorkoutCheckIn
-          token={token}
-          refreshVersion={refreshVersion}
-          onChange={workoutChanged}/>
-      </CompetitionToolbar>
+        onCustomize={() => setDialog('customize')}/>
 
       {view.sections.map(key => (
         <div

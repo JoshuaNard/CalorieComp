@@ -7,14 +7,15 @@ function response(data: unknown, status = 200) {
 }
 
 async function openProfile() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit profile' }))
-  return within(await screen.findByRole('dialog', { name: 'Your profile' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Profile' }))
+  return within(await screen.findByRole('region', { name: 'Your profile' }))
 }
 
 function workspace({ google, oura, mock = false }: { google: boolean; oura: object; mock?: boolean }) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, options?: RequestInit) => {
     const path = String(input)
     if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['health'], catalog: [] })
+    if (path.endsWith('/check-ins/')) return response({ pending: [] })
     if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
     if (path.endsWith('/providers/google-health/status/')) return response({ connected: google, mock_data: mock })
     if (path.endsWith('/providers/google-health/sync/')) return response({ synced_records: 1 })

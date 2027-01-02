@@ -36,7 +36,7 @@ describe('WorkspacePage', () => {
 
     vi.stubGlobal('fetch', fetchMock)
     render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
-    expect(await screen.findByText('jordan')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Overview' })).toBeInTheDocument()
     expect(screen.queryByText('maya')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /sync today/i })).toBeInTheDocument()
     expect(await screen.findByText('3,000')).toBeInTheDocument()
@@ -44,7 +44,7 @@ describe('WorkspacePage', () => {
     expect(screen.getByRole('heading', { name: 'Health overview' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Leaderboard' })).not.toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalledWith('/api/competition/', expect.anything())
-    fireEvent.click(screen.getByRole('tab', { name: 'Competition' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Competition' }))
     expect(await screen.findByRole('heading', { name: 'Leaderboard' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Your goals' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Daily pace' })).toBeInTheDocument()
@@ -53,7 +53,7 @@ describe('WorkspacePage', () => {
     const leaderboard = within(screen.getByRole('group', { name: 'Leaderboard metric' }))
     fireEvent.click(leaderboard.getByRole('button', { name: /^Steps$/ }))
     expect(leaderboard.getByRole('button', { name: /^Steps$/ })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Overview' }))
     expect(screen.getByRole('heading', { name: 'Health overview' })).toBeInTheDocument()
     fireEvent.click(screen.getByText('Trends', { exact: true }))
     expect(screen.getByRole('button', { name: /sync last 7 days/i })).toBeInTheDocument()
@@ -64,7 +64,7 @@ describe('WorkspacePage', () => {
     expect(JSON.parse(String((syncs[0] as unknown as [string, RequestInit])[1].body))).toEqual({ end: localHealthDate(new Date()) })
   }, 10000)
 
-  it('opens friend management from the navbar without a dashboard friends card', async () => {
+  it('opens friends in their own tab, and workouts from the middle button', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input)
       if (path.endsWith('/friends/activity/')) return response({ share_activity: false, friends: [{ username: 'maya', sharing: false }], workouts: [] })
@@ -81,8 +81,11 @@ describe('WorkspacePage', () => {
     const button = await screen.findByRole('button', { name: 'Friends' })
     expect(screen.queryByText('maya')).not.toBeInTheDocument()
     fireEvent.click(button)
-    expect(await screen.findByRole('dialog', { name: 'Friends' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Friends', level: 1 })).toBeInTheDocument()
     expect(await screen.findByText('maya')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Health overview' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Start workout' }))
+    expect(await screen.findByRole('dialog', { name: 'Workout camera' })).toBeInTheDocument()
   }, 10000)
 
   it('imports recent records automatically after Google Health connects', async () => {
@@ -173,6 +176,7 @@ describe('automatic sync', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input)
       if (path.endsWith('/health-dashboard/')) return response({ widgets: [], sections: ['health'], catalog: [] })
+      if (path.endsWith('/check-ins/')) return response({ pending: [] })
       if (path.endsWith('/providers/google-health/sync/')) return response({ synced_records: 2 })
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
       if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })

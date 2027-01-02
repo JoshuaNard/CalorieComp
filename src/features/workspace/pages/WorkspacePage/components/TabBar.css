@@ -1,0 +1,64 @@
+/* Below the workout in progress (800), the pull-to-refresh spinner (900) and dialogs (1000). */
+.tab-bar {
+  position: fixed;
+  z-index: 700;
+  inset: auto 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--border);
+  background: var(--card);
+}
+
+.tab-bar-items {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: min(100%, 620px);
+  height: var(--tab-bar-height);
+  margin: 0 auto;
+}
+
+.tab-bar-item, .tab-bar-workout {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tab-bar-item .ant-badge { color: inherit; line-height: 0; }
+.tab-bar-item .ant-avatar { background: var(--avatar-bg); color: var(--avatar-ink); font-size: 12px; font-weight: 700; }
+.tab-bar-item[aria-current='page'] { color: var(--primary); }
+.tab-bar-item[aria-current='page'] svg { stroke-width: 2.6; }
+.tab-bar-item[aria-current='page'] .ant-avatar { outline: 2px solid var(--primary); outline-offset: 1px; }
+.tab-bar-item:focus-visible, .tab-bar-workout:focus-visible { border-radius: 12px; outline: 2px solid var(--focus); outline-offset: -3px; }
+
+/* Raised above the bar, as the main thing to do. */
+.tab-bar-workout { align-content: end; padding-bottom: 12px; color: var(--primary); }
+.tab-bar-workout-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-top: -24px;
+  border: 4px solid var(--card);
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  transition: transform .15s;
+}
+.tab-bar-workout:active .tab-bar-workout-icon { transform: scale(.94); }
+/* Digits keep their width, so the time doesn't wobble as it counts. */
+.tab-bar-time { font-variant-numeric: tabular-nums; }
+.tab-bar-workout-active { color: var(--success-ink); }
+.tab-bar-workout-active .tab-bar-workout-icon { background: var(--success-ink); color: var(--card); }
+
+@media (max-width: 350px) {
+  .tab-bar-item, .tab-bar-workout { font-size: 9.5px; }
+}

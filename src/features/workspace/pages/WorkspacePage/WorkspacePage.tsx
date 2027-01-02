@@ -1,25 +1,30 @@
-import { Tabs } from 'antd'
 import { useCallback, useState } from 'react'
 import { CompetitionPanel } from '@/features/workspace/components/CompetitionPanel/CompetitionPanel'
+import { FriendsSocial } from '@/features/workspace/components/FriendsSocial/FriendsSocial'
 import { MetricDashboard } from '@/features/workspace/components/MetricDashboard/MetricDashboard'
-import { ProfileModal } from '@/features/workspace/components/ProfileModal/ProfileModal'
+import { Profile } from '@/features/workspace/components/Profile/Profile'
+import { WorkoutAlerts } from '@/features/workspace/components/WorkoutAlerts/WorkoutAlerts'
+import { WorkoutCheckIn } from '@/features/workspace/components/WorkoutCheckIn/WorkoutCheckIn'
 import { WorkoutSession } from '@/features/workspace/components/WorkoutSession/WorkoutSession'
 import { WorkspaceHeader } from '@/features/workspace/components/WorkspaceHeader/WorkspaceHeader'
 import { PullToRefresh } from '@/shared/components/PullToRefresh/PullToRefresh'
 import { ConnectHealth } from './components/ConnectHealth'
-import { FriendsDialog } from './components/FriendsDialog'
 import { HealthOverview } from './components/HealthOverview'
 import { HealthSources } from './components/HealthSources'
 import { LoadFailed } from './components/LoadFailed'
 import { StatusMessages } from './components/StatusMessages'
+import { TabBar } from './components/TabBar'
 import { useAccount } from './hooks/useAccount'
 import { useAutoSync } from './hooks/useAutoSync'
 import { useFriends } from './hooks/useFriends'
 import { useHealthSync } from './hooks/useHealthSync'
 import { useHealthView } from './hooks/useHealthView'
 import { useProviders } from './hooks/useProviders'
+import { useSection } from './hooks/useSection'
+import type { Section } from './hooks/useSection'
 import { useStatus } from './hooks/useStatus'
 import { useToday } from './hooks/useToday'
+import { useWorkoutButton } from './hooks/useWorkoutButton'
 import '@/features/workspace/health-theme.css'
 import './WorkspacePage.css'
 
@@ -28,12 +33,11 @@ type Props = {
   onSignOut: () => void
 }
 
-/** Workout reminder links open the competition tab, where the check-in camera lives. */
-const firstSection = () => new URLSearchParams(window.location.search).has('checkin') ? 'competition' : 'overview'
+const TITLES: Record<Section, string> = { overview: 'Overview', competition: 'Competition', friends: 'Friends', profile: 'Profile' }
 
 export function WorkspacePage({ token, onSignOut }: Props) {
-  const [section, setSection] = useState(firstSection)
-  const [modal, setModal] = useState<'friends' | 'profile' | null>(null)
+  const { section, openSection } = useSection()
+  const workout = useWorkoutButton()
   const [dashboardSections, setDashboardSections] = useState(['health'])
   const [competitionRefresh, setCompetitionRefresh] = useState(0)
   const refreshCompetition = useCallback(() => setCompetitionRefresh(current => current + 1), [])
@@ -60,11 +64,11 @@ export function WorkspacePage({ token, onSignOut }: Props) {
   if (!account) return <main className="workspace-loading" aria-label="Loading account">Loading your space…</main>
 
   if (account.needs_username) return (
-    <ProfileModal
+    <Profile
       account={account}
       token={token}
       setup
-      onClose={signOut}
+      onSignOut={signOut}
       onSave={setAccount}/>
   )
 
@@ -79,79 +83,35 @@ export function WorkspacePage({ token, onSignOut }: Props) {
       onSignOut={signOut}/>
   )
 
+  const selectSection = (next: Section) => {
+    openSection(next)
+    if (next === 'friends') void friends.refreshFriends()
+  }
+
   return (
     <main className="workspace-page">
       {/* Pulling fetches the days that change, so it stays quick; the Sync button covers longer ranges. */}
       <PullToRefresh
-        onRefresh={() => syncRecent()}
-        refreshing={status.busy}
-        disabled={!connected || modal !== null}/>
+        onRefresh={() => section === 'friends' ? friends.refreshFriends() : syncRecent()}
+        refreshing={status.busy || friends.busy}
+        disabled={!connected && section !== 'friends'}/>
 
-      <WorkspaceHeader
-        username={account.username}
-        displayName={[account.first_name, account.last_name].filter(Boolean).join(' ')}
-        incomingCount={friends.requests.incoming.length}
-        onOpenFriends={() => {
-          setModal('friends')
-          void friends.refreshFriends()
-        }}
-        onOpenProfile={() => setModal('profile')}
-        onSignOut={signOut}/>
-
-      <FriendsDialog
-        open={modal === 'friends'}
-        token={token}
-        username={account.username}
-        friends={friends}
-        onClose={() => setModal(null)}/>
-
-      {modal === 'profile' && (
-        <ProfileModal
-          account={account}
-          token={token}
-          onClose={() => setModal(null)}
-          onSave={updated => {
-            setAccount(updated)
-            setModal(null)
-          }}
-          onPasswordSet={() => setAccount(current => current && { ...current, has_password: true })}
-          onThemeSaved={theme => setAccount(current => current && { ...current, theme })}
-        >
-          <HealthSources
-            providers={providers}
-            status={status}
-            onSync={() => void syncRecent()}/>
-        </ProfileModal>
-      )}
+      <WorkspaceHeader/>
 
       <div className="workspace-content">
-        <Tabs
-          activeKey={section}
-          onChange={setSection}
-          items={[
-            { key: 'overview', label: 'Overview' },
-            { key: 'competition', label: 'Competition' },
-          ]}/>
+        <h1 className="workspace-page-title">{TITLES[section]}</h1>
 
-        <div className="workspace-overview-heading workspace-page-title">
-          <h1>{section === 'overview' ? 'Overview' : 'Competition'}</h1>
-        </div>
+        <WorkoutCheckIn
+          token={token}
+          refreshVersion={competitionRefresh}
+          starting={workout.starting}
+          onStartingChange={workout.setStarting}
+          prompt={section === 'competition'}
+          onChange={refreshCompetition}/>
 
-        {/* While the profile is open it shows these itself. */}
-        {modal !== 'profile' && <StatusMessages message={status.message} error={status.error}/>}
+        {/* The profile shows these beside the health sources. */}
+        {section !== 'profile' && <StatusMessages message={status.message} error={status.error}/>}
         {oura.connected && oura.needs_reconnect && <StatusMessages error="Oura stopped syncing. Reconnect it in your profile."/>}
-
-        {section === 'competition' && (
-          <CompetitionPanel
-            token={token}
-            username={account.username}
-            friends={friends.friends}
-            mockData={mockData}
-            syncing={status.busy}
-            refreshVersion={competitionRefresh}
-            onWorkoutChange={refreshCompetition}
-            onSync={connected ? () => syncRecent() : undefined}/>
-        )}
 
         {section === 'overview' && (
           <MetricDashboard
@@ -175,12 +135,69 @@ export function WorkspacePage({ token, onSignOut }: Props) {
             onDateChange={setDate}
             onSync={connected ? () => void loadHealth(healthView.syncRange) : undefined}/>
         )}
+
+        {section === 'competition' && (
+          <CompetitionPanel
+            token={token}
+            username={account.username}
+            friends={friends.friends}
+            mockData={mockData}
+            syncing={status.busy}
+            refreshVersion={competitionRefresh}
+            onSync={connected ? () => syncRecent() : undefined}/>
+        )}
+
+        {section === 'friends' && (
+          <>
+            <StatusMessages message={friends.message} error={friends.error}/>
+
+            <FriendsSocial
+              token={token}
+              refreshVersion={competitionRefresh}
+              username={account.username}
+              friends={friends.friends}
+              incoming={friends.requests.incoming}
+              outgoing={friends.requests.outgoing}
+              busy={friends.busy}
+              onAdd={friends.sendRequest}
+              onRespond={friends.respondToRequest}/>
+          </>
+        )}
+
+        {section === 'profile' && (
+          <Profile
+            account={account}
+            token={token}
+            onSignOut={signOut}
+            onSave={setAccount}
+            onPasswordSet={() => setAccount(current => current && { ...current, has_password: true })}
+            onThemeSaved={theme => setAccount(current => current && { ...current, theme })}
+          >
+            <HealthSources
+              providers={providers}
+              status={status}
+              onSync={() => void syncRecent()}/>
+
+            <WorkoutAlerts token={token}/>
+          </Profile>
+        )}
       </div>
 
       <WorkoutSession
         token={token}
         refreshVersion={competitionRefresh}
+        open={workout.open}
+        onOpenChange={workout.setOpen}
+        onActiveChange={workout.setActive}
         onChange={refreshCompetition}/>
+
+      <TabBar
+        section={section}
+        name={account.first_name || account.username}
+        incomingCount={friends.requests.incoming.length}
+        workout={workout.active}
+        onSelect={selectSection}
+        onWorkout={workout.press}/>
     </main>
   )
 }

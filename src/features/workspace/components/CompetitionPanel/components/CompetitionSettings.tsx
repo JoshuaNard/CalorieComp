@@ -42,7 +42,7 @@ export function CompetitionSettings({ open, friends, draft, saving, error, onCha
             value={draft.friends}
             onChange={value => onChange({ ...draft, friends: value })}/>
 
-          {!friends.length && <p>Add friends using the Friends icon in the navbar.</p>}
+          {!friends.length && <p>Add friends in the Friends tab.</p>}
           <h3>Weekly targets</h3>
 
           <div className="competition-goal-inputs">

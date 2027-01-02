@@ -1,6 +1,5 @@
 import { Button } from 'antd'
 import { RefreshCw, Settings2, SlidersHorizontal } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { dateLabel } from '../competitionGoals'
 
 type Props = {
@@ -14,12 +13,10 @@ type Props = {
   onRefresh: () => void
   onOpenSettings: () => void
   onCustomize: () => void
-  /** Shown before the buttons. */
-  children?: ReactNode
 }
 
 export function CompetitionToolbar(props: Props) {
-  const { start, end, mockData, disabled, syncing, canSync, onRefresh, onOpenSettings, onCustomize, children } = props
+  const { start, end, mockData, disabled, syncing, canSync, onRefresh, onOpenSettings, onCustomize } = props
 
   return (
     <div className="competition-toolbar">
@@ -33,8 +30,6 @@ export function CompetitionToolbar(props: Props) {
       </div>
 
       <div className="competition-actions">
-        {children}
-
         <Button
           className="competition-refresh"
           icon={<RefreshCw size={16}/>}

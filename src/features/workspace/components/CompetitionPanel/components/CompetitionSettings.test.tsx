@@ -38,6 +38,6 @@ describe('CompetitionSettings', () => {
   it('shows a failure, and how to add friends', () => {
     renderSettings([], 'Could not save')
     expect(screen.getByText('Could not save')).toBeInTheDocument()
-    expect(screen.getByText(/Add friends using the Friends icon/)).toBeInTheDocument()
+    expect(screen.getByText(/Add friends in the Friends tab/)).toBeInTheDocument()
   })
 })

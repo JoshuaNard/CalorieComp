@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useCallback, useState } from 'react'
+import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Workout } from '@/features/workspace/components/WorkoutCheckIn/types'
 import { WorkoutSession } from './WorkoutSession'
@@ -12,6 +14,31 @@ const running = (changes: Partial<Workout> = {}): Workout => ({
 
 const stats = {
   steps: 2400, calories: 180.4, distance: 1.52, heart_rate: { latest: 128, latest_at: ago(2), average: 117, max: 151 }, updated_at: ago(0),
+}
+
+type HarnessProps = Omit<ComponentProps<typeof WorkoutSession>, 'open' | 'onOpenChange'>
+
+/** Stands in for the page, whose tab bar opens the workout in progress. */
+function Harness({ onActiveChange, ...props }: HarnessProps) {
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(false)
+
+  const changeActive = useCallback((workout: Workout | null) => {
+    setActive(workout !== null)
+    onActiveChange?.(workout)
+  }, [onActiveChange])
+
+  return (
+    <>
+      {active && !open && <button type="button" onClick={() => setOpen(true)}>View workout</button>}
+
+      <WorkoutSession
+        {...props}
+        open={open}
+        onOpenChange={setOpen}
+        onActiveChange={changeActive}/>
+    </>
+  )
 }
 
 /** A small stand-in for the server, holding one workout. */
@@ -48,24 +75,23 @@ describe('WorkoutSession', () => {
 
   it('shows nothing without a workout', async () => {
     server(null)
-    const { container } = render(<WorkoutSession token="token"/>)
+    const { container } = render(<Harness token="token"/>)
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('opens the current numbers from the floating button', async () => {
+  it('opens the current numbers', async () => {
     server(running())
-    render(<WorkoutSession token="token"/>)
+    render(<Harness token="token"/>)
     fireEvent.click(await button(/view workout/i))
     expect(await screen.findByRole('dialog', { name: 'Basketball' })).toBeInTheDocument()
     for (const value of ['2,400', '180', '128', '151', '1.52']) expect(await screen.findByText(value)).toBeInTheDocument()
     expect(screen.getByText(/last heart rate 2 minutes ago/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /view workout/i })).not.toBeInTheDocument()
   })
 
   it('syncs every time it is opened, and says when that failed', async () => {
     const { state } = server(running())
-    render(<WorkoutSession token="token"/>)
+    render(<Harness token="token"/>)
     fireEvent.click(await button(/view workout/i))
     expect(screen.getByText(/syncing/i)).toBeInTheDocument()
     expect(await screen.findByText(/last heart rate/)).toBeInTheDocument()
@@ -80,7 +106,7 @@ describe('WorkoutSession', () => {
   it('pauses, resumes, and posts on ending, with a way back', async () => {
     const { calls } = server(running())
     const onChange = vi.fn()
-    render(<WorkoutSession token="token" onChange={onChange}/>)
+    render(<Harness token="token" onChange={onChange}/>)
     fireEvent.click(await button(/view workout/i))
     fireEvent.click(await button('Pause'))
     expect(await screen.findByText('Paused')).toBeInTheDocument()
@@ -100,21 +126,31 @@ describe('WorkoutSession', () => {
 
   it('offers a workout that ended by itself until it has been opened', async () => {
     const { state } = server(running())
-    const { rerender } = render(<WorkoutSession token="token" refreshVersion={0}/>)
+    const { rerender } = render(<Harness token="token" refreshVersion={0}/>)
     await button(/view workout/i)
     state.workout = running({ ended_at: ago(10), ended_by: 'heart_rate' })
-    rerender(<WorkoutSession token="token" refreshVersion={1}/>)
+    rerender(<Harness token="token" refreshVersion={1}/>)
     fireEvent.click(await button('Workout ended'))
     expect(await screen.findByText(/ended by itself/i)).toBeInTheDocument()
     fireEvent.click(await button('Done'))
-    rerender(<WorkoutSession token="token" refreshVersion={2}/>)
+    rerender(<Harness token="token" refreshVersion={2}/>)
     await act(async () => {})
     expect(screen.queryByRole('button', { name: 'Workout ended' })).not.toBeInTheDocument()
   })
 
+  it('reports when a workout is in progress', async () => {
+    server(running())
+    const onActiveChange = vi.fn()
+    render(<Harness token="token" onActiveChange={onActiveChange}/>)
+    await waitFor(() => expect(onActiveChange).toHaveBeenLastCalledWith(expect.objectContaining({ id: 1 })))
+    fireEvent.click(await button(/view workout/i))
+    fireEvent.click(await button('End workout'))
+    await waitFor(() => expect(onActiveChange).toHaveBeenLastCalledWith(null))
+  })
+
   it('edits only the time that changed', async () => {
     const { calls } = server(running({ ended_at: ago(10), ended_by: 'heart_rate' }))
-    render(<WorkoutSession token="token"/>)
+    render(<Harness token="token"/>)
     fireEvent.click(await button('Workout ended'))
     fireEvent.click(await button('Edit'))
     const value = toField(ago(5))
