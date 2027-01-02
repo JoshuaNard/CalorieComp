@@ -115,7 +115,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({ preference, resolved, setPreference }), [preference, resolved, setPreference])
 
-  return <ThemeContext.Provider value={value}>
-    <ConfigProvider theme={antThemes[resolved]}>{children}</ConfigProvider>
-  </ThemeContext.Provider>
+  return (
+    <ThemeContext.Provider value={value}>
+      <ConfigProvider theme={antThemes[resolved]}>{children}</ConfigProvider>
+    </ThemeContext.Provider>
+  )
 }

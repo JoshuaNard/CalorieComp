@@ -39,6 +39,7 @@ function WorkoutSession({ token, refreshVersion, onChange }: Props) {
 
   const load = useCallback(async () => {
     const id = ++latestLoad.current
+
     try {
       const result = await apiRequest<{ active?: Workout | null; recent?: Workout[] }>('/workouts/', token)
       // A slower, older answer must not undo a newer one.
@@ -66,6 +67,7 @@ function WorkoutSession({ token, refreshVersion, onChange }: Props) {
   useEffect(() => {
     if (!open || id === undefined) return
     let current = true
+
     const refresh = () => {
       if (document.visibilityState !== 'visible') return
       setFetching(true)
@@ -79,10 +81,12 @@ function WorkoutSession({ token, refreshVersion, onChange }: Props) {
         .catch(() => { if (current) setFetchFailed(true) })
         .finally(() => { if (current) setFetching(false) })
     }
+
     refresh()
     const timer = setInterval(refresh, STATS_MS)
     // Coming back to the app with the workout open counts as opening it.
     document.addEventListener('visibilitychange', refresh)
+
     return () => {
       current = false
       clearInterval(timer)
@@ -94,6 +98,7 @@ function WorkoutSession({ token, refreshVersion, onChange }: Props) {
     if (!workout) return
     setBusy(true)
     setError('')
+
     try {
       const updated = await apiRequest<Workout | undefined>(`/workouts/${workout.id}/${path}`, token, options)
       latestLoad.current++
@@ -113,6 +118,7 @@ function WorkoutSession({ token, refreshVersion, onChange }: Props) {
     setOpen(false)
     setEditing(false)
     setError('')
+
     if (workout?.ended_at) {
       localStorage.setItem(SEEN_KEY, String(workout.id))
       setWorkout(null)
@@ -123,6 +129,7 @@ function WorkoutSession({ token, refreshVersion, onChange }: Props) {
 
   const { stats } = workout
   const heart = stats?.heart_rate
+
   const tiles = [
     { label: 'Calories', icon: Flame, value: stats?.calories, format: whole, unit: 'kcal' },
     { label: 'Steps', icon: Footprints, value: stats?.steps, format: whole, unit: '' },
@@ -130,48 +137,136 @@ function WorkoutSession({ token, refreshVersion, onChange }: Props) {
     { label: 'Highest heart rate', icon: Activity, value: heart?.max, format: whole, unit: 'bpm' },
     { label: 'Distance', icon: Route, value: stats?.distance, format: decimal, unit: 'km' },
   ]
+
   const status = ended ? (workout.ended_by === 'heart_rate' ? 'Ended by itself and posted to friends' : 'Posted to friends')
     : workout.paused_at ? 'Paused' : 'In progress'
 
-  return <>
-    {!open && <Button type="primary" className="workout-floating" icon={<Activity size={17}/>} onClick={() => { setNow(Date.now()); setOpen(true) }}>
-      {ended ? 'Workout ended' : 'View workout'}
-      {!ended && <span className="workout-floating-time">{elapsedLabel(workout, now)}</span>}
-    </Button>}
-    <Modal title={workoutName(workout.type)} className="workspace-modal" open={open} onCancel={close} footer={null} destroyOnHidden>
-      <div className="workout-session">
-        {error && !editing && <StatusMessage kind="error">{error}</StatusMessage>}
-        <div className="workout-session-clock">
-          <strong role="timer">{elapsedLabel(workout, now)}</strong>
-          <span>{status}</span>
+  return (
+    <>
+      {!open && (
+        <Button
+          type="primary"
+          className="workout-floating"
+          icon={<Activity size={17}/>}
+          onClick={() => { setNow(Date.now()); setOpen(true) }}
+        >
+          {ended ? 'Workout ended' : 'View workout'}
+          {!ended && <span className="workout-floating-time">{elapsedLabel(workout, now)}</span>}
+        </Button>
+      )}
+
+      <Modal
+        title={workoutName(workout.type)}
+        className="workspace-modal"
+        open={open}
+        onCancel={close}
+        footer={null}
+        destroyOnHidden
+      >
+        <div className="workout-session">
+          {error && !editing && <StatusMessage kind="error">{error}</StatusMessage>}
+
+          <div className="workout-session-clock">
+            <strong role="timer">{elapsedLabel(workout, now)}</strong>
+            <span>{status}</span>
+          </div>
+
+          <dl className="workout-session-stats">
+            {tiles.map(({ label, icon: Icon, value, format, unit }) => (
+              <div key={label}>
+                <dt><Icon size={14} aria-hidden="true"/>{label}</dt>
+                <dd>{value == null ? '–' : <>{format.format(value)} <small>{unit}</small></>}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <p className="workout-session-note" role="status">
+            {fetching ? 'Syncing your tracker data…' : fetchFailed ? "Couldn't sync just now. Trying again in a minute."
+              : heart ? `From your tracker, last heart rate ${timeAgo(heart.latest_at)}.` : 'Numbers appear once your tracker syncs.'}
+          </p>
+
+          <div className="workout-session-actions">
+            {ended ? (
+              <>
+                {canResume(workout, now) && (
+                  <Button
+                    size="large"
+                    icon={<Play size={16}/>}
+                    disabled={busy}
+                    onClick={() => change('resume/')}
+                  >
+                    Resume
+                  </Button>
+                )}
+
+                <Button
+                  size="large"
+                  icon={<Pencil size={16}/>}
+                  disabled={busy}
+                  onClick={() => { setError(''); setEditing(true) }}
+                >
+                  Edit
+                </Button>
+
+                <Button
+                  size="large"
+                  type="primary"
+                  onClick={close}
+                >
+                  Done
+                </Button>
+              </>
+            ) : (
+              <>
+                {workout.paused_at
+                  ? (
+                    <Button
+                      size="large"
+                      icon={<Play size={16}/>}
+                      disabled={busy}
+                      onClick={() => change('resume/')}
+                    >
+                      Resume
+                    </Button>
+                  )
+                  : (
+                    <Button
+                      size="large"
+                      icon={<Pause size={16}/>}
+                      disabled={busy}
+                      onClick={() => change('pause/')}
+                    >
+                      Pause
+                    </Button>
+                  )}
+
+                <Button
+                  size="large"
+                  type="primary"
+                  danger
+                  icon={<Square size={15}/>}
+                  disabled={busy}
+                  onClick={() => change('end/')}
+                >
+                  End workout
+                </Button>
+              </>
+            )}
+          </div>
         </div>
-        <dl className="workout-session-stats">
-          {tiles.map(({ label, icon: Icon, value, format, unit }) => <div key={label}>
-            <dt><Icon size={14} aria-hidden="true"/>{label}</dt>
-            <dd>{value == null ? '–' : <>{format.format(value)} <small>{unit}</small></>}</dd>
-          </div>)}
-        </dl>
-        <p className="workout-session-note" role="status">{fetching ? 'Syncing your tracker data…' : fetchFailed ? "Couldn't sync just now. Trying again in a minute."
-          : heart ? `From your tracker, last heart rate ${timeAgo(heart.latest_at)}.` : 'Numbers appear once your tracker syncs.'}</p>
-        <div className="workout-session-actions">
-          {ended ? <>
-            {canResume(workout, now) && <Button size="large" icon={<Play size={16}/>} disabled={busy} onClick={() => change('resume/')}>Resume</Button>}
-            <Button size="large" icon={<Pencil size={16}/>} disabled={busy} onClick={() => { setError(''); setEditing(true) }}>Edit</Button>
-            <Button size="large" type="primary" onClick={close}>Done</Button>
-          </> : <>
-            {workout.paused_at
-              ? <Button size="large" icon={<Play size={16}/>} disabled={busy} onClick={() => change('resume/')}>Resume</Button>
-              : <Button size="large" icon={<Pause size={16}/>} disabled={busy} onClick={() => change('pause/')}>Pause</Button>}
-            <Button size="large" type="primary" danger icon={<Square size={15}/>} disabled={busy} onClick={() => change('end/')}>End workout</Button>
-          </>}
-        </div>
-      </div>
-    </Modal>
-    {editing && <WorkoutEditor workout={workout} busy={busy} error={error}
-      onClose={() => { setError(''); setEditing(false) }}
-      onSave={changes => change('', { method: 'PATCH', body: JSON.stringify(changes) })}
-      onDelete={() => change('', { method: 'DELETE' })}/>}
-  </>
+      </Modal>
+
+      {editing && (
+        <WorkoutEditor
+          workout={workout}
+          busy={busy}
+          error={error}
+          onClose={() => { setError(''); setEditing(false) }}
+          onSave={changes => change('', { method: 'PATCH', body: JSON.stringify(changes) })}
+          onDelete={() => change('', { method: 'DELETE' })}/>
+      )}
+    </>
+  )
 }
 
 export default WorkoutSession

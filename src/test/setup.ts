@@ -4,6 +4,7 @@ import { cleanup } from '@testing-library/react'
 
 // Vitest exposes the jsdom instance separately when Node shadows browser storage.
 const { jsdom } = globalThis as typeof globalThis & { jsdom: { window: Window } }
+
 if (window.localStorage !== jsdom.window.localStorage) {
   vi.stubGlobal('localStorage', jsdom.window.localStorage)
 }

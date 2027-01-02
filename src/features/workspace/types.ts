@@ -1,4 +1,5 @@
 import type { ThemePreference } from '@/shared/theme/ThemeProvider/ThemeProvider'
+
 export type ProfileDetails = {
   first_name: string
   last_name: string

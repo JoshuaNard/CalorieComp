@@ -7,7 +7,13 @@ import HealthRecords from '@/features/workspace/components/HealthRecords/HealthR
 
 function Dashboard({ records }: Pick<ComponentProps<typeof HealthRecords>, 'records'>) {
   const [period, setPeriod] = useState<HealthPeriod>({ days: 7, page: 0 })
-  return <HealthRecords records={records} endDate="2026-11-28" period={period} onPeriodChange={setPeriod}/>
+  return (
+    <HealthRecords
+      records={records}
+      endDate="2026-11-28"
+      period={period}
+      onPeriodChange={setPeriod}/>
+  )
 }
 
 describe('HealthRecords', () => {

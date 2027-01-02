@@ -30,25 +30,74 @@ function WorkoutEditor({ workout, busy, error, onSave, onDelete, onClose }: Prop
     else onClose()
   }
 
-  return <Modal title="Edit workout" className="workspace-modal" open onCancel={onClose} closable={!busy} keyboard={!busy} mask={{ closable: false }} footer={[
-    <Popconfirm key="delete" title="Delete this workout?" okText="Delete" okButtonProps={{ danger: true }} onConfirm={onDelete}>
-      <Button danger type="text" disabled={busy}>Delete workout</Button>
-    </Popconfirm>,
-    <Button key="save" type="primary" loading={busy} disabled={!start || (workout.ended_at !== null && !end)} onClick={save}>Save</Button>,
-  ]}>
-    {error && <StatusMessage kind="error">{error}</StatusMessage>}
-    <div className="workout-editor">
-      <label>Workout type
-        <Select aria-label="Workout type" value={type} onChange={setType} options={WORKOUT_TYPES}/>
-      </label>
-      <label>Started
-        <input type="datetime-local" value={start} onChange={event => setStart(event.target.value)}/>
-      </label>
-      {workout.ended_at && <label>Ended
-        <input type="datetime-local" value={end} onChange={event => setEnd(event.target.value)}/>
-      </label>}
-    </div>
-  </Modal>
+  return (
+    <Modal
+      title="Edit workout"
+      className="workspace-modal"
+      open
+      onCancel={onClose}
+      closable={!busy}
+      keyboard={!busy}
+      mask={{ closable: false }}
+      footer={[
+        <Popconfirm
+          key="delete"
+          title="Delete this workout?"
+          okText="Delete"
+          okButtonProps={{ danger: true }}
+          onConfirm={onDelete}
+        >
+          <Button
+            danger
+            type="text"
+            disabled={busy}
+          >
+            Delete workout
+          </Button>
+        </Popconfirm>,
+        <Button
+          key="save"
+          type="primary"
+          loading={busy}
+          disabled={!start || (workout.ended_at !== null && !end)}
+          onClick={save}
+        >
+          Save
+        </Button>,
+      ]}
+    >
+      {error && <StatusMessage kind="error">{error}</StatusMessage>}
+
+      <div className="workout-editor">
+        <label>
+          Workout type
+          <Select
+            aria-label="Workout type"
+            value={type}
+            onChange={setType}
+            options={WORKOUT_TYPES}/>
+        </label>
+
+        <label>
+          Started
+          <input
+            type="datetime-local"
+            value={start}
+            onChange={event => setStart(event.target.value)}/>
+        </label>
+
+        {workout.ended_at && (
+          <label>
+            Ended
+            <input
+              type="datetime-local"
+              value={end}
+              onChange={event => setEnd(event.target.value)}/>
+          </label>
+        )}
+      </div>
+    </Modal>
+  )
 }
 
 export default WorkoutEditor

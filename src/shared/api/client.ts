@@ -14,11 +14,13 @@ export async function apiRequest<T>(path: string, token?: string, options: Reque
   if (token) headers.set('Authorization', `Token ${token}`)
   const response = await fetch(`/api${path}`, { ...options, headers })
   let payload
+
   try {
     payload = response.status === 204 ? undefined : await response.json()
   } catch {
     throw new ApiRequestError(response.status === 413 ? 'The upload is too large.' : `The server returned an unexpected response (${response.status}).`, response.status)
   }
+
   if (!response.ok) throw new ApiRequestError((payload as ApiError | undefined)?.error ?? 'Something went wrong. Please try again.', response.status)
   return payload as T
 }

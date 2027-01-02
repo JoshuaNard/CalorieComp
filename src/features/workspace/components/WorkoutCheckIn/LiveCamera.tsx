@@ -38,6 +38,7 @@ function LiveCamera({ side, frontPreview, onCapture }: Props) {
         setError('Live camera access requires HTTPS and a supported browser.')
         return
       }
+
       try {
         const next = await navigator.mediaDevices.getUserMedia({
           audio: false,
@@ -48,15 +49,19 @@ function LiveCamera({ side, frontPreview, onCapture }: Props) {
             height: { ideal: 720 },
           },
         })
+
         if (cancelled) {
           next.getTracks().forEach(track => track.stop())
           return
         }
+
         stream.current = next
+
         if (!video.current) {
           next.getTracks().forEach(track => track.stop())
           return
         }
+
         video.current.srcObject = next
         await video.current.play()
         if (!cancelled) setReady(Boolean(video.current?.videoWidth && video.current?.videoHeight))
@@ -69,6 +74,7 @@ function LiveCamera({ side, frontPreview, onCapture }: Props) {
         }
       }
     }
+
     // Let a cancelled render release its resources before requesting hardware.
     queueMicrotask(() => { if (!cancelled) void openCamera() })
 
@@ -86,6 +92,7 @@ function LiveCamera({ side, frontPreview, onCapture }: Props) {
     if (!element || !ready || capturing || !element.videoWidth || !element.videoHeight) return
     setCapturing(true)
     setError('')
+
     try {
       const scale = Math.min(1, 1280 / Math.max(element.videoWidth, element.videoHeight))
       const canvas = document.createElement('canvas')
@@ -109,27 +116,52 @@ function LiveCamera({ side, frontPreview, onCapture }: Props) {
     }
   }
 
-  return <section className="live-checkin-camera" aria-label={side === 'front' ? 'Front camera' : 'Rear camera'}>
-    <div className="live-camera-viewfinder">
-      <video ref={video} autoPlay muted playsInline className={side === 'front' ? 'live-camera-mirror' : ''}
-        onCanPlay={() => {
-          if (stream.current && video.current?.videoWidth) setReady(true)
-        }} aria-label={side === 'front' ? 'Live front camera' : 'Live rear camera'}/>
-      <div className="live-camera-step">{side === 'front' ? '1 / 2 · Selfie' : '2 / 2 · Your workout'}</div>
-      {frontPreview && side === 'rear' && <img className="live-camera-inset" src={frontPreview} alt="Captured selfie"/>}
-      {!ready && <div className="live-camera-state">
-        {error ? <><Camera size={30}/><p role="alert">{error}</p><Button icon={<RotateCcw size={16}/>} onClick={() => setAttempt(value => value + 1)}>Try camera again</Button></>
-          : <><Spin/><span>{side === 'front' ? 'Opening front camera…' : 'Switching to rear camera…'}</span></>}
-      </div>}
-    </div>
-    <div className="live-camera-controls">
-      <button className="live-camera-shutter" type="button" disabled={!ready || capturing}
-        aria-label={side === 'front' ? 'Take selfie' : 'Take workout photo'} onClick={takePhoto}>
-        <span/>
-      </button>
-      <p>{error && ready ? error : side === 'front' ? 'Take a selfie to switch to the rear camera.' : 'Capture what you’re doing.'}</p>
-    </div>
-  </section>
+  return (
+    <section className="live-checkin-camera" aria-label={side === 'front' ? 'Front camera' : 'Rear camera'}>
+      <div className="live-camera-viewfinder">
+        <video
+          ref={video}
+          autoPlay
+          muted
+          playsInline
+          className={side === 'front' ? 'live-camera-mirror' : ''}
+          onCanPlay={() => {
+            if (stream.current && video.current?.videoWidth) setReady(true)
+          }}
+          aria-label={side === 'front' ? 'Live front camera' : 'Live rear camera'}/>
+
+        <div className="live-camera-step">{side === 'front' ? '1 / 2 · Selfie' : '2 / 2 · Your workout'}</div>
+
+        {frontPreview && side === 'rear' && (
+          <img
+            className="live-camera-inset"
+            src={frontPreview}
+            alt="Captured selfie"/>
+        )}
+
+        {!ready && (
+          <div className="live-camera-state">
+            {error ? <><Camera size={30}/><p role="alert">{error}</p><Button icon={<RotateCcw size={16}/>} onClick={() => setAttempt(value => value + 1)}>Try camera again</Button></>
+              : <><Spin/><span>{side === 'front' ? 'Opening front camera…' : 'Switching to rear camera…'}</span></>}
+          </div>
+        )}
+      </div>
+
+      <div className="live-camera-controls">
+        <button
+          className="live-camera-shutter"
+          type="button"
+          disabled={!ready || capturing}
+          aria-label={side === 'front' ? 'Take selfie' : 'Take workout photo'}
+          onClick={takePhoto}
+        >
+          <span/>
+        </button>
+
+        <p>{error && ready ? error : side === 'front' ? 'Take a selfie to switch to the rear camera.' : 'Capture what you’re doing.'}</p>
+      </div>
+    </section>
+  )
 }
 
 export default LiveCamera

@@ -49,14 +49,17 @@ function AuthPage({ onAuthenticated }: Props) {
 
     const verifier = sessionStorage.getItem(GOOGLE_VERIFIER_KEY)
     sessionStorage.removeItem(GOOGLE_VERIFIER_KEY)
+
     if (result === 'health_profile') {
       setError(GOOGLE_HEALTH_PROFILE_REQUIRED)
       return
     }
+
     if (result !== 'complete') {
       setError(Object.hasOwn(googleSignInErrors, result) ? googleSignInErrors[result] : 'Google sign-in could not be completed. Try again.')
       return
     }
+
     if (!verifier) {
       setError('The original sign-in tab could not be verified. Start again and finish in the same tab.')
       return
@@ -79,10 +82,12 @@ function AuthPage({ onAuthenticated }: Props) {
   async function signInWithGoogle() {
     setGoogleBusy(true)
     setError('')
+
     try {
       const result = await apiRequest<{ authorization_url: string; verifier: string }>(
         '/auth/google/start/', undefined, { method: 'POST' },
       )
+
       sessionStorage.setItem(GOOGLE_VERIFIER_KEY, result.verifier)
       window.location.assign(result.authorization_url)
     } catch (caught) {
@@ -95,12 +100,15 @@ function AuthPage({ onAuthenticated }: Props) {
     event.preventDefault()
     setBusy(true)
     setError('')
+
     try {
       const route = mode === 'register' ? '/auth/register/' : '/auth/login/'
+
       const result = await apiRequest<AuthResponse>(route, undefined, {
         method: 'POST',
         body: JSON.stringify({ username, password, ...(mode === 'register' ? { email, invite_code: inviteCode.trim() } : {}) }),
       })
+
       setPassword('')
       onAuthenticated(result.token)
     } catch (caught) {
@@ -110,51 +118,129 @@ function AuthPage({ onAuthenticated }: Props) {
     }
   }
 
-  return <main className="auth-page">
-    <Brand/>
-    <Card className="auth-card">
-      <h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1>
-      {error === GOOGLE_HEALTH_PROFILE_REQUIRED ? (
-        <Alert
-          className="status-message"
-          type="info"
-          title="Set up Google Health to import your data"
-          description={
-            <>
-              <p>Open the Google Health app with the same Google account you just used. Create a Health profile or move your existing Fitbit account to Google, then return here and try again.</p>
-              <p>Wear an Oura Ring instead? Create an account with a username and password, then connect Oura.</p>
-              <a href="https://fitbit.google.com/auth/signup" target="_blank" rel="noopener noreferrer">Set up Google Health</a>
-            </>
-          }
-        />
-      ) : error && <StatusMessage kind="error">{error}</StatusMessage>}
-      <form className="auth-form" onSubmit={submit}>
-        <label>Username<Input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
-        {mode === 'register' && <label>Email <span className="optional">(optional)</span><Input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>}
-        <label>Password<Input type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={mode === 'register' ? 10 : undefined} value={password} onChange={e => setPassword(e.target.value)} required /></label>
-        {mode === 'register' && <label>Invite code <span className="optional">(if you were given one)</span><Input autoComplete="off" value={inviteCode} onChange={e => setInviteCode(e.target.value)} /></label>}
-        {mode === 'register' && <><span className="field-hint">Use at least 10 characters.</span><p className="auth-link-notice">After creating your account, you’ll connect the Google Health or Oura account with your health data.</p></>}
-        <Button className="full-width" type="primary" size="large" htmlType="submit" disabled={busy || googleBusy}>{busy ? 'Please wait…' : mode === 'register' ? 'Create your account' : 'Sign in to your account'}</Button>
-      </form>
-      <div className="google-sign-in">
-        <Button block disabled={busy} loading={googleBusy} onClick={signInWithGoogle}>Sign in with Google</Button>
-        <p>You can also sign in with your Google account and complete your CalorieComp profile.</p>
-      </div>
-      <div className="auth-switch">
-        <span>{mode === 'register' ? 'Already have an account?' : 'New to CalorieComp?'}</span>
-        <Button type="link" onClick={() => {
-          setMode(mode === 'register' ? 'login' : 'register')
-          setError('')
-        }}>
-          {mode === 'register' ? 'Sign in' : 'Create account'}
-        </Button>
-      </div>
-    </Card>
-    <nav className="auth-legal" aria-label="Legal">
-      <a href="/privacy.html">Privacy Policy</a>
-      <a href="/terms.html">Terms of Service</a>
-    </nav>
-  </main>
+  return (
+    <main className="auth-page">
+      <Brand/>
+
+      <Card className="auth-card">
+        <h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1>
+
+        {error === GOOGLE_HEALTH_PROFILE_REQUIRED ? (
+          <Alert
+            className="status-message"
+            type="info"
+            title="Set up Google Health to import your data"
+            description={
+              <>
+                <p>Open the Google Health app with the same Google account you just used. Create a Health profile or move your existing Fitbit account to Google, then return here and try again.</p>
+                <p>Wear an Oura Ring instead? Create an account with a username and password, then connect Oura.</p>
+
+                <a
+                  href="https://fitbit.google.com/auth/signup"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Set up Google Health
+                </a>
+              </>
+            }/>
+        ) : error && <StatusMessage kind="error">{error}</StatusMessage>}
+
+        <form className="auth-form" onSubmit={submit}>
+          <label>
+            Username
+            <Input
+              autoComplete="username"
+              value={username}
+              onChange={e => setUsername(e.target.value)}
+              required />
+          </label>
+
+          {mode === 'register' && (
+            <label>
+              Email
+              {' '}
+              <span className="optional">(optional)</span>
+
+              <Input
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)} />
+            </label>
+          )}
+
+          <label>
+            Password
+            <Input
+              type="password"
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              minLength={mode === 'register' ? 10 : undefined}
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              required />
+          </label>
+
+          {mode === 'register' && (
+            <label>
+              Invite code
+              {' '}
+              <span className="optional">(if you were given one)</span>
+
+              <Input
+                autoComplete="off"
+                value={inviteCode}
+                onChange={e => setInviteCode(e.target.value)} />
+            </label>
+          )}
+
+          {mode === 'register' && <><span className="field-hint">Use at least 10 characters.</span><p className="auth-link-notice">After creating your account, you’ll connect the Google Health or Oura account with your health data.</p></>}
+
+          <Button
+            className="full-width"
+            type="primary"
+            size="large"
+            htmlType="submit"
+            disabled={busy || googleBusy}
+          >
+            {busy ? 'Please wait…' : mode === 'register' ? 'Create your account' : 'Sign in to your account'}
+          </Button>
+        </form>
+
+        <div className="google-sign-in">
+          <Button
+            block
+            disabled={busy}
+            loading={googleBusy}
+            onClick={signInWithGoogle}
+          >
+            Sign in with Google
+          </Button>
+
+          <p>You can also sign in with your Google account and complete your CalorieComp profile.</p>
+        </div>
+
+        <div className="auth-switch">
+          <span>{mode === 'register' ? 'Already have an account?' : 'New to CalorieComp?'}</span>
+
+          <Button
+            type="link"
+            onClick={() => {
+              setMode(mode === 'register' ? 'login' : 'register')
+              setError('')
+            }}
+          >
+            {mode === 'register' ? 'Sign in' : 'Create account'}
+          </Button>
+        </div>
+      </Card>
+
+      <nav className="auth-legal" aria-label="Legal">
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms of Service</a>
+      </nav>
+    </main>
+  )
 }
 
 export default AuthPage

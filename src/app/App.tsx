@@ -12,10 +12,12 @@ const TOKEN_KEY = 'caloriecomp-token'
  */
 function savedToken() {
   const legacy = sessionStorage.getItem(TOKEN_KEY)
+
   if (legacy) {
     localStorage.setItem(TOKEN_KEY, legacy)
     sessionStorage.removeItem(TOKEN_KEY)
   }
+
   return localStorage.getItem(TOKEN_KEY) ?? ''
 }
 
@@ -33,9 +35,13 @@ function App() {
     setToken('')
   }, [])
 
-  return <ThemeProvider><div className="app-root">
-    {token ? <WorkspacePage token={token} onSignOut={signOut} /> : <AuthPage onAuthenticated={signIn} />}
-  </div></ThemeProvider>
+  return (
+    <ThemeProvider>
+      <div className="app-root">
+        {token ? <WorkspacePage token={token} onSignOut={signOut} /> : <AuthPage onAuthenticated={signIn} />}
+      </div>
+    </ThemeProvider>
+  )
 }
 
 export default App

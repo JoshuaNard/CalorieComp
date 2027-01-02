@@ -1,76 +1,21 @@
 {
   "src/app/App.tsx": {
-    "@stylistic/jsx-closing-tag-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 1
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 2
-    },
     "no-restricted-exports": {
       "count": 1
     }
   },
-  "src/app/appUpdates.ts": {
-    "@stylistic/padding-line-between-statements": {
-      "count": 5
-    }
-  },
-  "src/features/auth/pages/AuthPage/AuthPage.test.tsx": {
-    "@stylistic/padding-line-between-statements": {
-      "count": 2
-    }
-  },
   "src/features/auth/pages/AuthPage/AuthPage.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 2
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 8
-    },
-    "@stylistic/jsx-newline": {
-      "count": 7
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 1
-    },
     "@stylistic/max-len": {
-      "count": 8
+      "count": 4
     },
-    "@stylistic/padding-line-between-statements": {
-      "count": 8
+    "max-lines-per-function": {
+      "count": 1
     },
     "no-restricted-exports": {
       "count": 1
     }
   },
   "src/features/workspace/components/CompetitionPanel/CompetitionCustomize.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 4
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 7
-    },
-    "@stylistic/jsx-newline": {
-      "count": 6
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 2
-    },
-    "@stylistic/max-len": {
-      "count": 2
-    },
     "local/require-test": {
       "count": 1
     },
@@ -79,32 +24,8 @@
     }
   },
   "src/features/workspace/components/CompetitionPanel/CompetitionInsights.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-closing-tag-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 7
-    },
-    "@stylistic/jsx-newline": {
-      "count": 6
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 7
-    },
     "@stylistic/max-len": {
-      "count": 4
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 7
+      "count": 2
     },
     "local/require-test": {
       "count": 1
@@ -117,46 +38,19 @@
     }
   },
   "src/features/workspace/components/CompetitionPanel/CompetitionPanel.test.tsx": {
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 4
-    },
     "@stylistic/max-len": {
       "count": 8
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 5
     }
   },
   "src/features/workspace/components/CompetitionPanel/CompetitionPanel.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 5
-    },
-    "@stylistic/jsx-closing-tag-location": {
-      "count": 2
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 10
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 29
-    },
-    "@stylistic/jsx-newline": {
-      "count": 29
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 10
-    },
     "@stylistic/max-len": {
-      "count": 11
+      "count": 6
     },
     "@stylistic/max-statements-per-line": {
       "count": 2
     },
-    "@stylistic/no-multiple-empty-lines": {
+    "max-lines": {
       "count": 1
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 8
     },
     "max-lines-per-function": {
       "count": 1
@@ -169,37 +63,13 @@
     }
   },
   "src/features/workspace/components/CompetitionPanel/Competitors.tsx": {
-    "@stylistic/indent": {
-      "count": 18
-    },
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 3
-    },
-    "@stylistic/jsx-closing-tag-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 4
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 15
-    },
-    "@stylistic/jsx-newline": {
-      "count": 22
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 4
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 16
-    },
     "@stylistic/max-len": {
-      "count": 13
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 5
+      "count": 14
     },
     "local/require-test": {
+      "count": 1
+    },
+    "max-lines": {
       "count": 1
     },
     "no-restricted-syntax": {
@@ -210,18 +80,6 @@
     }
   },
   "src/features/workspace/components/CompetitionPanel/GoalRings.tsx": {
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-newline": {
-      "count": 1
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 3
-    },
     "@stylistic/max-len": {
       "count": 1
     },
@@ -240,46 +98,17 @@
       "count": 4
     }
   },
-  "src/features/workspace/components/DailyHealth/DailyHealth.test.tsx": {
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 2
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 2
-    }
-  },
   "src/features/workspace/components/DailyHealth/DailyHealth.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 2
-    },
-    "@stylistic/jsx-closing-tag-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 7
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 9
-    },
-    "@stylistic/jsx-newline": {
-      "count": 20
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 2
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 12
-    },
     "@stylistic/max-len": {
       "count": 5
     },
     "@stylistic/max-statements-per-line": {
       "count": 1
     },
-    "@stylistic/padding-line-between-statements": {
-      "count": 17
-    },
     "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     },
     "max-statements": {
@@ -292,81 +121,22 @@
       "count": 2
     }
   },
-  "src/features/workspace/components/FriendsPanel/FriendsPanel.test.tsx": {
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 3
-    },
-    "@stylistic/max-len": {
-      "count": 2
-    }
-  },
   "src/features/workspace/components/FriendsPanel/FriendsPanel.tsx": {
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 3
-    },
-    "@stylistic/jsx-newline": {
-      "count": 6
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 2
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 6
-    },
-    "@stylistic/max-len": {
-      "count": 1
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 1
-    },
     "no-restricted-exports": {
       "count": 1
     }
   },
   "src/features/workspace/components/FriendsSocial/FriendsSocial.test.tsx": {
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 2
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 4
-    },
     "@stylistic/max-statements-per-line": {
       "count": 1
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 4
     }
   },
   "src/features/workspace/components/FriendsSocial/FriendsSocial.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-closing-tag-location": {
-      "count": 3
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 5
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 21
-    },
-    "@stylistic/jsx-newline": {
-      "count": 25
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 8
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 22
-    },
     "@stylistic/max-len": {
-      "count": 8
+      "count": 7
     },
     "@stylistic/max-statements-per-line": {
       "count": 2
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 7
     },
     "max-lines": {
       "count": 1
@@ -378,51 +148,17 @@
       "count": 7
     }
   },
-  "src/features/workspace/components/GoogleHealthCard/GoogleHealthCard.test.tsx": {
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 3
-    }
-  },
   "src/features/workspace/components/GoogleHealthCard/GoogleHealthCard.tsx": {
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 2
-    },
-    "@stylistic/jsx-newline": {
-      "count": 1
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 1
-    },
     "no-restricted-exports": {
       "count": 1
     }
   },
-  "src/features/workspace/components/HealthRecords/HealthRecords.test.tsx": {
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 1
-    }
-  },
   "src/features/workspace/components/HealthRecords/HealthRecords.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 7
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 6
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 10
-    },
-    "@stylistic/jsx-newline": {
-      "count": 15
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 7
-    },
     "@stylistic/max-statements-per-line": {
       "count": 1
     },
-    "@stylistic/padding-line-between-statements": {
-      "count": 15
+    "max-lines": {
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 1
@@ -435,31 +171,19 @@
     }
   },
   "src/features/workspace/components/MetricDashboard/MetricDashboard.tsx": {
-    "@stylistic/jsx-closing-tag-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 19
-    },
-    "@stylistic/jsx-newline": {
-      "count": 11
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 3
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 6
-    },
     "@stylistic/max-len": {
-      "count": 17
+      "count": 7
     },
     "@stylistic/max-statements-per-line": {
-      "count": 6
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 16
+      "count": 3
     },
     "local/require-test": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     },
     "max-statements": {
@@ -472,36 +196,7 @@
       "count": 1
     }
   },
-  "src/features/workspace/components/OuraCard/OuraCard.test.tsx": {
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 3
-    },
-    "@stylistic/max-len": {
-      "count": 3
-    }
-  },
   "src/features/workspace/components/OuraCard/OuraCard.tsx": {
-    "@stylistic/indent": {
-      "count": 3
-    },
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-closing-tag-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 3
-    },
-    "@stylistic/jsx-newline": {
-      "count": 3
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 2
-    },
     "@stylistic/max-len": {
       "count": 1
     },
@@ -509,47 +204,15 @@
       "count": 1
     }
   },
-  "src/features/workspace/components/ProfileModal/ProfileModal.test.tsx": {
-    "@stylistic/jsx-closing-tag-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 6
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 1
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 3
-    }
-  },
   "src/features/workspace/components/ProfileModal/ProfileModal.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 12
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 19
-    },
-    "@stylistic/jsx-newline": {
-      "count": 22
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 11
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 10
-    },
     "@stylistic/max-len": {
       "count": 2
     },
-    "@stylistic/padding-line-between-statements": {
-      "count": 6
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
     },
     "no-restricted-exports": {
       "count": 1
@@ -559,24 +222,6 @@
     }
   },
   "src/features/workspace/components/WorkoutCheckIn/CheckInPhotos.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 2
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 4
-    },
-    "@stylistic/jsx-newline": {
-      "count": 1
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 1
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 4
-    },
     "local/require-test": {
       "count": 1
     },
@@ -585,29 +230,11 @@
     }
   },
   "src/features/workspace/components/WorkoutCheckIn/LiveCamera.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 2
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 5
-    },
-    "@stylistic/jsx-newline": {
-      "count": 4
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 2
-    },
     "@stylistic/max-len": {
       "count": 2
     },
     "@stylistic/max-statements-per-line": {
       "count": 1
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 7
     },
     "local/require-test": {
       "count": 1
@@ -625,246 +252,14 @@
   "src/features/workspace/components/WorkoutCheckIn/WorkoutCheckIn.test.tsx": {
     "@stylistic/max-len": {
       "count": 2
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 7
     }
   },
   "src/features/workspace/components/WorkoutCheckIn/WorkoutCheckIn.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-closing-tag-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 6
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 17
-    },
-    "@stylistic/jsx-newline": {
-      "count": 12
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 4
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 5
-    },
-    "@stylistic/max-len": {
-      "count": 7
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 5
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 6
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    },
-    "no-restricted-exports": {
-      "count": 1
-    }
-  },
-  "src/features/workspace/components/WorkoutCheckIn/workoutDisplay.ts": {
-    "@stylistic/padding-line-between-statements": {
-      "count": 2
-    }
-  },
-  "src/features/workspace/components/WorkoutCheckIn/workoutNotifications.ts": {
-    "@stylistic/padding-line-between-statements": {
-      "count": 5
-    }
-  },
-  "src/features/workspace/components/WorkoutFeed/WorkoutFeed.tsx": {
-    "@stylistic/indent": {
-      "count": 11
-    },
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 3
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 10
-    },
-    "@stylistic/jsx-newline": {
-      "count": 10
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 9
-    },
-    "@stylistic/max-len": {
-      "count": 5
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 3
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 5
-    },
-    "local/require-test": {
-      "count": 1
-    },
-    "no-restricted-exports": {
-      "count": 1
-    },
-    "react/no-multi-comp": {
-      "count": 1
-    }
-  },
-  "src/features/workspace/components/WorkoutSession/WorkoutEditor.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 7
-    },
-    "@stylistic/jsx-newline": {
-      "count": 3
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 3
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 2
-    },
-    "@stylistic/max-len": {
-      "count": 1
-    },
-    "local/require-test": {
-      "count": 1
-    },
-    "no-restricted-exports": {
-      "count": 1
-    }
-  },
-  "src/features/workspace/components/WorkoutSession/WorkoutSession.test.tsx": {
-    "@stylistic/max-len": {
-      "count": 1
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 6
-    }
-  },
-  "src/features/workspace/components/WorkoutSession/WorkoutSession.tsx": {
-    "@stylistic/jsx-closing-tag-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 9
-    },
-    "@stylistic/jsx-newline": {
-      "count": 7
-    },
-    "@stylistic/jsx-one-expression-per-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 6
-    },
     "@stylistic/max-len": {
       "count": 2
     },
     "@stylistic/max-statements-per-line": {
-      "count": 4
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 8
-    },
-    "max-statements": {
-      "count": 1
-    },
-    "no-restricted-exports": {
-      "count": 1
-    }
-  },
-  "src/features/workspace/components/WorkspaceHeader/WorkspaceHeader.test.tsx": {
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 2
-    }
-  },
-  "src/features/workspace/components/WorkspaceHeader/WorkspaceHeader.tsx": {
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 7
-    },
-    "@stylistic/jsx-newline": {
-      "count": 3
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 1
-    },
-    "no-restricted-exports": {
-      "count": 1
-    }
-  },
-  "src/features/workspace/pages/WorkspacePage/WorkspacePage.oura.test.tsx": {
-    "@stylistic/padding-line-between-statements": {
-      "count": 1
-    }
-  },
-  "src/features/workspace/pages/WorkspacePage/WorkspacePage.test.tsx": {
-    "@stylistic/max-len": {
-      "count": 1
-    },
-    "@stylistic/max-statements-per-line": {
       "count": 5
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 8
-    }
-  },
-  "src/features/workspace/pages/WorkspacePage/WorkspacePage.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 9
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 23
-    },
-    "@stylistic/jsx-newline": {
-      "count": 19
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 9
-    },
-    "@stylistic/max-len": {
-      "count": 8
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 6
-    },
-    "@stylistic/no-trailing-spaces": {
-      "count": 3
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 26
     },
     "max-lines": {
       "count": 1
@@ -879,17 +274,89 @@
       "count": 1
     }
   },
-  "src/features/workspace/types.ts": {
-    "@stylistic/padding-line-between-statements": {
+  "src/features/workspace/components/WorkoutFeed/WorkoutFeed.tsx": {
+    "@stylistic/max-len": {
+      "count": 3
+    },
+    "@stylistic/max-statements-per-line": {
+      "count": 3
+    },
+    "local/require-test": {
+      "count": 1
+    },
+    "no-restricted-exports": {
+      "count": 1
+    },
+    "react/no-multi-comp": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/WorkoutSession/WorkoutEditor.tsx": {
+    "local/require-test": {
+      "count": 1
+    },
+    "no-restricted-exports": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/WorkoutSession/WorkoutSession.test.tsx": {
+    "@stylistic/max-len": {
+      "count": 1
+    },
+    "@stylistic/max-statements-per-line": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/WorkoutSession/WorkoutSession.tsx": {
+    "@stylistic/max-statements-per-line": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    },
+    "no-restricted-exports": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/WorkspaceHeader/WorkspaceHeader.tsx": {
+    "no-restricted-exports": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/pages/WorkspacePage/WorkspacePage.test.tsx": {
+    "@stylistic/max-len": {
+      "count": 1
+    },
+    "@stylistic/max-statements-per-line": {
+      "count": 5
+    }
+  },
+  "src/features/workspace/pages/WorkspacePage/WorkspacePage.tsx": {
+    "@stylistic/max-len": {
+      "count": 4
+    },
+    "@stylistic/max-statements-per-line": {
+      "count": 6
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    },
+    "no-restricted-exports": {
       "count": 1
     }
   },
   "src/shared/api/client.ts": {
     "@stylistic/max-len": {
       "count": 1
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 2
     }
   },
   "src/shared/components/Brand/Brand.tsx": {
@@ -906,58 +373,23 @@
     }
   },
   "src/shared/components/PullToRefresh/PullToRefresh.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-first-prop-new-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-max-props-per-line": {
-      "count": 1
-    },
-    "@stylistic/jsx-newline": {
-      "count": 1
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 1
-    },
-    "@stylistic/padding-line-between-statements": {
-      "count": 4
-    },
     "no-restricted-exports": {
       "count": 1
     }
   },
   "src/shared/components/StatusMessage/StatusMessage.tsx": {
-    "@stylistic/jsx-closing-bracket-location": {
-      "count": 1
-    },
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 1
-    },
     "no-restricted-exports": {
       "count": 1
     }
   },
   "src/shared/theme/ThemeProvider/ThemeProvider.test.tsx": {
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 1
-    },
     "@stylistic/max-statements-per-line": {
       "count": 1
     }
   },
   "src/shared/theme/ThemeProvider/ThemeProvider.tsx": {
-    "@stylistic/jsx-wrap-multilines": {
-      "count": 1
-    },
     "no-restricted-syntax": {
       "count": 3
-    }
-  },
-  "src/test/setup.ts": {
-    "@stylistic/padding-line-between-statements": {
-      "count": 1
     }
   }
 }

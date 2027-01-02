@@ -64,6 +64,7 @@ function WorkoutCheckIn({ token, refreshVersion, onChange }: {
       setRecent(result.recent_workouts ?? [])
       const linked = linkId.current && result.pending.find(item => String(item.id) === linkId.current)
       const newest = linked || (!result.workout_in_progress && !startingNow.current && result.pending.find(item => !shown.current.has(item.id)))
+
       if (newest && !shown.current.has(newest.id)) {
         shown.current.add(newest.id)
         setCurrent(existing => existing ?? newest)
@@ -140,6 +141,7 @@ function WorkoutCheckIn({ token, refreshVersion, onChange }: {
     if (!front || !rear || !exerciseType) return
     setBusy(true)
     setError('')
+
     try {
       const body = new FormData()
       body.append('front', front.file)
@@ -163,6 +165,7 @@ function WorkoutCheckIn({ token, refreshVersion, onChange }: {
   async function skip() {
     if (!current) return
     setBusy(true)
+
     try {
       await apiRequest(`/check-ins/${current.id}/`, token, { method: 'DELETE' })
       setPending(items => items.filter(item => item.id !== current.id))
@@ -177,11 +180,13 @@ function WorkoutCheckIn({ token, refreshVersion, onChange }: {
   async function toggleAlerts() {
     setAlertBusy(true)
     setAlertError('')
+
     try {
       if (!alertStatus) {
         setAlertError('Install CalorieComp on your Home Screen to enable workout notifications.')
         return
       }
+
       if (alertStatus.subscribed) await disableWorkoutNotifications(token)
       else await enableWorkoutNotifications(token, alertStatus)
       setAlertStatus(await notificationStatus(token))
@@ -200,68 +205,171 @@ function WorkoutCheckIn({ token, refreshVersion, onChange }: {
     setAttached(key)
     setExerciseType(recent.find(item => item.key === key)?.type ?? current?.type)
   }
-  return <>
-    {!inProgress && <Button type="primary" icon={<Play size={16}/>} onClick={start}>Begin workout</Button>}
-    {pending.length > 0 && <Button icon={<Dumbbell size={16}/>} onClick={() => open(pending[0])}>Finish check-in</Button>}
-    <Button icon={alertStatus?.subscribed ? <Bell size={16}/> : <BellOff size={16}/>} aria-label="Workout notification settings" title="Workout alerts"
-      onClick={() => { setAlertError(''); setAlertOpen(true) }}/>
-    {error && !current && !starting && <span className="checkin-inline-error" role="alert">{error}</span>}
-    <Modal title="Workout alerts" className="workspace-modal" open={alertOpen} footer={null} onCancel={() => setAlertOpen(false)}>
-      <p>Get a reminder to capture a front and rear camera photo when a workout is detected. On iPhone, add CalorieComp to your Home Screen and open it there first.</p>
-      {alertError && <StatusMessage kind="error">{alertError}</StatusMessage>}
-      <Button type="primary" loading={alertBusy} icon={<Bell size={16}/>} onClick={toggleAlerts}>
-        {alertStatus?.subscribed ? 'Turn off notifications' : 'Enable notifications'}
-      </Button>
-    </Modal>
-    {(current || starting) && <Modal title={!bothCaptured ? 'Workout camera' : starting ? 'Choose your workout' : 'Review check-in'} className="workspace-modal workout-camera-modal"
-      open onCancel={close} closable={!busy} keyboard={!busy} mask={{ closable: false }} footer={[
-        ...(current ? [<Button key="skip" type="text" disabled={busy} onClick={skip}>Skip</Button>] : []),
-        ...(bothCaptured ? [
-          <Button key="retake" icon={<RotateCcw size={15}/>} disabled={busy} onClick={() => { setFront(null); setRear(null); setError('') }}>Retake</Button>,
-        ] : []),
-        ...(bothCaptured && exerciseType ? [
-          <Button key="submit" type="primary" icon={starting ? <Play size={16}/> : <ImagePlus size={16}/>} loading={busy} onClick={submit}>
-            {starting ? 'Begin workout' : 'Post to friends'}
-          </Button>,
-        ] : []),
-      ]}>
-      {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      {!bothCaptured && <LiveCamera key={front ? 'rear' : 'front'} side={front ? 'rear' : 'front'}
-        frontPreview={front?.url} onCapture={capture}/>}
-      {front && rear && <>
-        <div className="checkin-review-pair">
-          <img className="checkin-review-main" src={rear.url} alt="Captured workout"/>
-          <img className="checkin-review-inset" src={front.url} alt="Captured selfie"/>
-        </div>
-        <section className="checkin-details" aria-label="Workout details">
-          {current && <label className="checkin-type-field">Workout
-            <Select aria-label="Workout" value={attached ?? ''} onChange={value => attach(value || null)}
-              options={[
-                { value: '', label: workoutLabel(current.type, current.started_at, current.results) },
-                ...(current.linked_workout ? [] : recent.map(workout => ({
-                  value: workout.key, label: workoutLabel(workout.type, workout.started_at, workout),
-                }))),
-              ]}/>
-          </label>}
-          <label className="checkin-type-field">Workout type
-            <Select aria-label="Workout type" placeholder="Choose what you're doing" value={exerciseType} onChange={setExerciseType} disabled={typeLocked}
-              options={[
-                ...WORKOUT_TYPES,
-                ...(exerciseType && !WORKOUT_TYPES.some(item => item.value === exerciseType)
-                  ? [{ value: exerciseType, label: workoutName(exerciseType) }] : []),
-              ]}/>
-          </label>
-          <label className="checkin-type-field"><span>Description <span className="checkin-optional">Optional</span></span>
-            <Input.TextArea aria-label="Description" placeholder="Add a description, like how it went or what you trained" maxLength={280} showCount autoSize={{ minRows: 2, maxRows: 4 }}
-              value={caption} onChange={event => setCaption(event.target.value)}/>
-          </label>
-        </section>
-        <p className="checkin-post-note">{starting
-          ? 'Your photos and workout are shared with accepted friends when the workout ends.'
-          : `Friends see when your photo was taken (${workoutTimeLabel(rear.takenAt.toISOString())}). Your photos and workout details are shared with accepted friends.`}</p>
-      </>}
-    </Modal>}
-  </>
+
+  return (
+    <>
+      {!inProgress && (
+        <Button
+          type="primary"
+          icon={<Play size={16}/>}
+          onClick={start}
+        >
+          Begin workout
+        </Button>
+      )}
+
+      {pending.length > 0 && <Button icon={<Dumbbell size={16}/>} onClick={() => open(pending[0])}>Finish check-in</Button>}
+
+      <Button
+        icon={alertStatus?.subscribed ? <Bell size={16}/> : <BellOff size={16}/>}
+        aria-label="Workout notification settings"
+        title="Workout alerts"
+        onClick={() => { setAlertError(''); setAlertOpen(true) }}/>
+
+      {error && !current && !starting && <span className="checkin-inline-error" role="alert">{error}</span>}
+
+      <Modal
+        title="Workout alerts"
+        className="workspace-modal"
+        open={alertOpen}
+        footer={null}
+        onCancel={() => setAlertOpen(false)}
+      >
+        <p>Get a reminder to capture a front and rear camera photo when a workout is detected. On iPhone, add CalorieComp to your Home Screen and open it there first.</p>
+        {alertError && <StatusMessage kind="error">{alertError}</StatusMessage>}
+
+        <Button
+          type="primary"
+          loading={alertBusy}
+          icon={<Bell size={16}/>}
+          onClick={toggleAlerts}
+        >
+          {alertStatus?.subscribed ? 'Turn off notifications' : 'Enable notifications'}
+        </Button>
+      </Modal>
+
+      {(current || starting) && (
+        <Modal
+          title={!bothCaptured ? 'Workout camera' : starting ? 'Choose your workout' : 'Review check-in'}
+          className="workspace-modal workout-camera-modal"
+          open
+          onCancel={close}
+          closable={!busy}
+          keyboard={!busy}
+          mask={{ closable: false }}
+          footer={[
+            ...(current ? [<Button
+              key="skip"
+              type="text"
+              disabled={busy}
+              onClick={skip}
+            >
+              Skip
+            </Button>] : []),
+            ...(bothCaptured ? [
+              <Button
+                key="retake"
+                icon={<RotateCcw size={15}/>}
+                disabled={busy}
+                onClick={() => { setFront(null); setRear(null); setError('') }}
+              >
+                Retake
+              </Button>,
+            ] : []),
+            ...(bothCaptured && exerciseType ? [
+              <Button
+                key="submit"
+                type="primary"
+                icon={starting ? <Play size={16}/> : <ImagePlus size={16}/>}
+                loading={busy}
+                onClick={submit}
+              >
+                {starting ? 'Begin workout' : 'Post to friends'}
+              </Button>,
+            ] : []),
+          ]}
+        >
+          {error && <StatusMessage kind="error">{error}</StatusMessage>}
+
+          {!bothCaptured && (
+            <LiveCamera
+              key={front ? 'rear' : 'front'}
+              side={front ? 'rear' : 'front'}
+              frontPreview={front?.url}
+              onCapture={capture}/>
+          )}
+
+          {front && rear && (
+            <>
+              <div className="checkin-review-pair">
+                <img
+                  className="checkin-review-main"
+                  src={rear.url}
+                  alt="Captured workout"/>
+
+                <img
+                  className="checkin-review-inset"
+                  src={front.url}
+                  alt="Captured selfie"/>
+              </div>
+
+              <section className="checkin-details" aria-label="Workout details">
+                {current && (
+                  <label className="checkin-type-field">
+                    Workout
+                    <Select
+                      aria-label="Workout"
+                      value={attached ?? ''}
+                      onChange={value => attach(value || null)}
+                      options={[
+                        { value: '', label: workoutLabel(current.type, current.started_at, current.results) },
+                        ...(current.linked_workout ? [] : recent.map(workout => ({
+                          value: workout.key, label: workoutLabel(workout.type, workout.started_at, workout),
+                        }))),
+                      ]}/>
+                  </label>
+                )}
+
+                <label className="checkin-type-field">
+                  Workout type
+                  <Select
+                    aria-label="Workout type"
+                    placeholder="Choose what you're doing"
+                    value={exerciseType}
+                    onChange={setExerciseType}
+                    disabled={typeLocked}
+                    options={[
+                      ...WORKOUT_TYPES,
+                      ...(exerciseType && !WORKOUT_TYPES.some(item => item.value === exerciseType)
+                        ? [{ value: exerciseType, label: workoutName(exerciseType) }] : []),
+                    ]}/>
+                </label>
+
+                <label className="checkin-type-field">
+                  <span>Description <span className="checkin-optional">Optional</span></span>
+
+                  <Input.TextArea
+                    aria-label="Description"
+                    placeholder="Add a description, like how it went or what you trained"
+                    maxLength={280}
+                    showCount
+                    autoSize={{ minRows: 2, maxRows: 4 }}
+                    value={caption}
+                    onChange={event => setCaption(event.target.value)}/>
+                </label>
+              </section>
+
+              <p className="checkin-post-note">
+                {starting
+                  ? 'Your photos and workout are shared with accepted friends when the workout ends.'
+                  : `Friends see when your photo was taken (${workoutTimeLabel(rear.takenAt.toISOString())}). Your photos and workout details are shared with accepted friends.`}
+              </p>
+            </>
+          )}
+        </Modal>
+      )}
+    </>
+  )
 }
 
 export default WorkoutCheckIn

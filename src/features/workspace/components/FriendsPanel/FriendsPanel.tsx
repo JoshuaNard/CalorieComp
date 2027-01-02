@@ -18,6 +18,7 @@ function FriendsPanel({ friends, incoming, outgoing, busy = false, onAdd, onResp
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+
     try {
       await onAdd(username)
       setUsername('')
@@ -26,33 +27,74 @@ function FriendsPanel({ friends, incoming, outgoing, busy = false, onAdd, onResp
     }
   }
 
-  return <section className="friends-panel" aria-label="Friend management">
-    <form className="friend-form" onSubmit={submit}>
-      <Input aria-label="Friend username" placeholder="Enter a username" value={username} onChange={event => setUsername(event.target.value)} required />
-      <Button htmlType="submit" disabled={busy}>Add friend</Button>
-    </form>
-    {incoming.length > 0 && <div className="friend-group">
-      <h3>Requests for you</h3>
-      {incoming.map(item => <div className="friend-row" key={item.id}>
-        <Avatar size={32} aria-hidden="true">{item.username.slice(0, 1).toUpperCase()}</Avatar><strong>{item.username}</strong>
-        <Button size="small" disabled={busy} onClick={() => onRespond(item.id, 'accept')}>Accept</Button>
-        <Button type="text" size="small" disabled={busy} onClick={() => onRespond(item.id, 'decline')}>Decline</Button>
-      </div>)}
-    </div>}
-    {outgoing.length > 0 && <div className="friend-group">
-      <h3>Sent requests</h3>
-      {outgoing.map(item => <div className="friend-row" key={item.id}>
-        <Avatar size={32} aria-hidden="true">{item.username.slice(0, 1).toUpperCase()}</Avatar><strong>{item.username}</strong>
-        <small>Waiting for response</small>
-      </div>)}
-    </div>}
-    <div className="friend-group">
-      <h3>Your friends ({friends.length})</h3>
-      {friends.length ? friends.map(item => <div className="friend-row" key={item.username}>
-        <Avatar size={32} aria-hidden="true">{item.username.slice(0, 1).toUpperCase()}</Avatar><strong>{item.username}</strong>
-      </div>) : <span className="empty-friends">No friends yet.</span>}
-    </div>
-  </section>
+  return (
+    <section className="friends-panel" aria-label="Friend management">
+      <form className="friend-form" onSubmit={submit}>
+        <Input
+          aria-label="Friend username"
+          placeholder="Enter a username"
+          value={username}
+          onChange={event => setUsername(event.target.value)}
+          required />
+
+        <Button htmlType="submit" disabled={busy}>Add friend</Button>
+      </form>
+
+      {incoming.length > 0 && (
+        <div className="friend-group">
+          <h3>Requests for you</h3>
+
+          {incoming.map(item => (
+            <div className="friend-row" key={item.id}>
+              <Avatar size={32} aria-hidden="true">{item.username.slice(0, 1).toUpperCase()}</Avatar>
+              <strong>{item.username}</strong>
+
+              <Button
+                size="small"
+                disabled={busy}
+                onClick={() => onRespond(item.id, 'accept')}
+              >
+                Accept
+              </Button>
+
+              <Button
+                type="text"
+                size="small"
+                disabled={busy}
+                onClick={() => onRespond(item.id, 'decline')}
+              >
+                Decline
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {outgoing.length > 0 && (
+        <div className="friend-group">
+          <h3>Sent requests</h3>
+
+          {outgoing.map(item => (
+            <div className="friend-row" key={item.id}>
+              <Avatar size={32} aria-hidden="true">{item.username.slice(0, 1).toUpperCase()}</Avatar>
+              <strong>{item.username}</strong>
+              <small>Waiting for response</small>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="friend-group">
+        <h3>Your friends ({friends.length})</h3>
+
+        {friends.length ? friends.map(item => (
+          <div className="friend-row" key={item.username}>
+            <Avatar size={32} aria-hidden="true">{item.username.slice(0, 1).toUpperCase()}</Avatar><strong>{item.username}</strong>
+          </div>
+        )) : <span className="empty-friends">No friends yet.</span>}
+      </div>
+    </section>
+  )
 }
 
 export default FriendsPanel

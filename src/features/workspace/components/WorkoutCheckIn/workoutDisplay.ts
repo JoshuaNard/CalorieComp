@@ -55,8 +55,10 @@ const dayStart = (date: Date) => new Date(date.getFullYear(), date.getMonth(), d
 export function workoutTimeLabel(value: string, now = new Date()) {
   const date = new Date(value)
   const days = Math.round((dayStart(now) - dayStart(date)) / 86400000)
+
   const day = days === 0 ? 'Today' : days === 1 ? 'Yesterday'
     : days < 180 ? weekDay.format(date) : fullDate.format(date)
+
   return `${day} · ${clock.format(date)}`
 }
 

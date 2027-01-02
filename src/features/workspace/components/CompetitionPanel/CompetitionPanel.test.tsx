@@ -30,6 +30,7 @@ const feed = {
 
 function mockApi(onPut?: (body: Record<string, unknown>) => void, initial: typeof competition = competition) {
   let current = initial
+
   const fetchMock = vi.fn(async (input: RequestInfo | URL, options?: RequestInit) => {
     const path = String(input)
     if (path.endsWith('/check-ins/')) return new Response(JSON.stringify({ pending: [], recent_workouts: [] }), { status: 200 })
@@ -39,13 +40,16 @@ function mockApi(onPut?: (body: Record<string, unknown>) => void, initial: typeo
       { id: '2-0', username: 'maya', date: '2026-12-01', type: 'WALKING', minutes: 20, calories: 90, distance: 1.5 },
     ] }), { status: 200 })
     if (path.includes('/photo/')) return new Response('', { status: 404 })
+
     if (options?.method === 'PUT') {
       const body = JSON.parse(String(options.body))
       onPut?.(body)
       current = { ...current, ...body, view: body.view ?? current.view }
     }
+
     return new Response(JSON.stringify(current), { status: 200 })
   })
+
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -82,7 +86,10 @@ describe('CompetitionPanel', () => {
 
   it('swipes through workout posts with their attached workout results', async () => {
     mockApi()
-    render(<CompetitionPanel token="token" username="alex" friends={[{ username: 'maya' }]}/>)
+    render(<CompetitionPanel
+      token="token"
+      username="alex"
+      friends={[{ username: 'maya' }]}/>)
     const feedRegion = await screen.findByRole('region', { name: 'Workout feed' })
     expect(await within(feedRegion).findByText('Hill repeats')).toBeInTheDocument()
     expect(feedRegion.querySelectorAll('time[datetime="2026-12-19T15:20:00Z"]').length).toBeGreaterThanOrEqual(2)
@@ -100,7 +107,10 @@ describe('CompetitionPanel', () => {
   it('saves a customized layout and limits the feed to competitors', async () => {
     const puts: Record<string, unknown>[] = []
     mockApi(body => puts.push(body))
-    render(<CompetitionPanel token="token" username="alex" friends={[{ username: 'maya' }]}/>)
+    render(<CompetitionPanel
+      token="token"
+      username="alex"
+      friends={[{ username: 'maya' }]}/>)
     await screen.findByRole('heading', { name: 'Leaderboard' })
     fireEvent.click(screen.getByRole('button', { name: 'Customize competition' }))
     const dialog = await screen.findByRole('dialog', { name: 'Customize competition' })
@@ -126,8 +136,12 @@ describe('CompetitionPanel', () => {
         check_ins: 3, days: days([9000, 8000, 7000, 6000, 8000, 9000, 5000]),
       }],
     }
+
     mockApi(undefined, sharing)
-    render(<CompetitionPanel token="token" username="alex" friends={[{ username: 'maya' }]}/>)
+    render(<CompetitionPanel
+      token="token"
+      username="alex"
+      friends={[{ username: 'maya' }]}/>)
     const cards = await screen.findByRole('region', { name: 'Competitors' })
     const card = within(cards).getByRole('button', { name: "Open maya's competition details" })
     expect(within(card).getByText('#1 overall · 80 pts')).toBeInTheDocument()
@@ -150,7 +164,10 @@ describe('CompetitionPanel', () => {
 
   it('opens a competitor from the leaderboard and hides metrics they do not share', async () => {
     mockApi()
-    render(<CompetitionPanel token="token" username="alex" friends={[{ username: 'maya' }]}/>)
+    render(<CompetitionPanel
+      token="token"
+      username="alex"
+      friends={[{ username: 'maya' }]}/>)
     const board = await screen.findByRole('region', { name: 'Competition leaderboard' })
     fireEvent.click(within(board).getByTitle("View maya's week"))
     const dialog = await screen.findByRole('dialog', { name: "maya's week" })

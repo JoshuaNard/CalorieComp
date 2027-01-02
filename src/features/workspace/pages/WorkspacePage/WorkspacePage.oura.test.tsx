@@ -24,6 +24,7 @@ function workspace({ google, oura, mock = false }: { google: boolean; oura: obje
     if (path.endsWith('/friends/')) return response({ friends: [] })
     return response({ incoming: [], outgoing: [] })
   })
+
   vi.stubGlobal('fetch', fetchMock)
   render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
   const paths = () => fetchMock.mock.calls.map(([path]) => String(path))

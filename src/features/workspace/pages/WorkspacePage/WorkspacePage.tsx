@@ -57,11 +57,13 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const [friends, setFriends] = useState<FriendSummary[]>([])
   const [requests, setRequests] = useState<Requests>({ incoming: [], outgoing: [] })
   const [dashboardSections, setDashboardSections] = useState(['health'])
+
   const mergeRecords = useCallback((incoming: HealthRecord[]) => setRecords(current => {
     const merged = new Map(current.map(record => [record.type + record.date, record]))
     incoming.forEach(record => merged.set(record.type + record.date, record))
     return Array.from(merged.values())
   }), [])
+
   const [records, setRecords] = useState<HealthRecord[]>([])
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -77,6 +79,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       apiRequest<{ friends: FriendSummary[] }>('/friends/', token),
       apiRequest<Requests>('/friends/requests/', token),
     ])
+
     setFriends(friendList.friends)
     setRequests(friendRequests)
   }, [token])
@@ -92,6 +95,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const runSync = useCallback(async (sync: () => Promise<void>, quiet: boolean) => {
     if (quiet && inFlight.current) return
     if (!quiet) setBusy(true)
+
     try {
       while (inFlight.current) await inFlight.current.catch(() => {})
       lastSync.current = Date.now()
@@ -111,19 +115,23 @@ function WorkspacePage({ token, onSignOut }: Props) {
         setError('')
         setMessage('')
       }
+
       try {
         if (range) {
           const result = await apiRequest<{ synced_records: number }>('/providers/google-health/sync/', token, {
             method: 'POST', body: JSON.stringify(range),
           })
+
           if (!quiet) setMessage(`Synced ${result.synced_records} daily health records.`)
         }
+
         await loadRecords()
         if (range) setCompetitionRefresh(current => current + 1)
       } catch (caught) {
         if (!quiet) setError(caught instanceof Error ? caught.message : 'Could not sync health data.')
       }
     }
+
     if (range) await runSync(load, quiet)
     else await load()
   }, [loadRecords, runSync, token])
@@ -140,8 +148,10 @@ function WorkspacePage({ token, onSignOut }: Props) {
       setToday(now)
       setDate(current => current === today ? now : current)
     }
+
     const timer = setInterval(checkDay, AUTO_SYNC_CHECK_MS)
     document.addEventListener('visibilitychange', checkDay)
+
     return () => {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', checkDay)
@@ -151,14 +161,17 @@ function WorkspacePage({ token, onSignOut }: Props) {
   // Sync on opening the app, then every few minutes while it's on screen, and on coming back to it.
   useEffect(() => {
     if (!connected) return
+
     const syncIfDue = () => {
       if (document.visibilityState === 'visible' && Date.now() - lastSync.current >= AUTO_SYNC_MS) {
         void syncRecent({ quiet: true })
       }
     }
+
     syncIfDue()
     const timer = setInterval(syncIfDue, AUTO_SYNC_CHECK_MS)
     document.addEventListener('visibilitychange', syncIfDue)
+
     return () => {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', syncIfDue)
@@ -168,6 +181,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
   useEffect(() => {
     const callbackStatus = new URLSearchParams(window.location.search).get('google_health')
     if (callbackStatus) window.history.replaceState({}, '', window.location.pathname)
+
     if (callbackStatus && callbackStatus !== 'connected') {
       const linkErrors: Record<string, string> = {
         denied: 'Google authorization was cancelled. You can try again.',
@@ -175,17 +189,22 @@ function WorkspacePage({ token, onSignOut }: Props) {
         scope_denied: 'Google did not grant every required health permission. Try linking again.',
         health_profile: 'Set up Google Health with your Google account, then try linking again.',
       }
+
       setError(linkErrors[callbackStatus] ?? 'Could not link Google Health. Check your Google account and try again.')
     }
+
     const ouraStatus = new URLSearchParams(window.location.search).get('oura')
     if (ouraStatus) window.history.replaceState({}, '', window.location.pathname)
+
     if (ouraStatus && ouraStatus !== 'connected') {
       const linkErrors: Record<string, string> = {
         denied: 'Oura authorization was cancelled. You can try again.',
         expired: 'Connecting Oura took too long or was started in another browser. Try again.',
       }
+
       setError(linkErrors[ouraStatus] ?? 'Could not connect Oura. Try again shortly.')
     }
+
     let active = true
     Promise.all([
       apiRequest<Account>('/auth/me/', token),
@@ -202,6 +221,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
       setMockData(status.mock_data === true)
       setFriends(friendList.friends)
       setRequests(friendRequests)
+
       if (status.connected || status.mock_data || ouraConnection.connected) {
         const shouldImport = (status.connected || ouraConnection.connected) && importOnLoad.current
         importOnLoad.current = false
@@ -219,6 +239,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
   async function connectGoogleHealth() {
     setBusy(true)
     setError('')
+
     try {
       const result = await apiRequest<{ authorization_url: string }>('/providers/google-health/connect/', token)
       window.location.assign(result.authorization_url)
@@ -231,6 +252,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
   async function connectOura() {
     setBusy(true)
     setError('')
+
     try {
       const result = await apiRequest<{ authorization_url: string }>('/providers/oura/connect/', token, { method: 'POST' })
       window.location.assign(result.authorization_url)
@@ -244,6 +266,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
     setBusy(true)
     setError('')
     setMessage('')
+
     try {
       await apiRequest('/providers/oura/', token, { method: 'DELETE' })
       setOura(current => ({ available: current.available, connected: false }))
@@ -259,6 +282,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
     setFriendBusy(true)
     setFriendError('')
     setFriendMessage('')
+
     try {
       await refreshFriends()
     } catch (caught) {
@@ -272,6 +296,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
     setFriendBusy(true)
     setFriendError('')
     setFriendMessage('')
+
     try {
       await apiRequest('/friends/requests/', token, { method: 'POST', body: JSON.stringify({ username }) })
       await refreshFriends()
@@ -288,6 +313,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
     setFriendBusy(true)
     setFriendError('')
     setFriendMessage('')
+
     try {
       await apiRequest(`/friends/requests/${requestId}/respond/`, token, {
         method: 'POST', body: JSON.stringify({ action }),
@@ -308,100 +334,232 @@ function WorkspacePage({ token, onSignOut }: Props) {
     onSignOut()
   }
 
-  if (!account && loadFailed) return <main className="workspace-loading" aria-label="Could not load your account">
-    <p>Couldn't reach CalorieComp. Check your connection and try again.</p>
-    <div className="workspace-loading-actions">
-      <Button type="primary" onClick={() => { setLoadFailed(false); setLoadAttempt(attempt => attempt + 1) }}>Try again</Button>
-      <Button type="text" onClick={onSignOut}>Sign out</Button>
-    </div>
-  </main>
+  if (!account && loadFailed) return (
+    <main className="workspace-loading" aria-label="Could not load your account">
+      <p>Couldn't reach CalorieComp. Check your connection and try again.</p>
+
+      <div className="workspace-loading-actions">
+        <Button type="primary" onClick={() => { setLoadFailed(false); setLoadAttempt(attempt => attempt + 1) }}>Try again</Button>
+        <Button type="text" onClick={onSignOut}>Sign out</Button>
+      </div>
+    </main>
+  )
 
   if (!account) return <main className="workspace-loading" aria-label="Loading account">Loading your space…</main>
 
-  if (account.needs_username) return <ProfileModal account={account} token={token} setup
-    onClose={signOut} onSave={setAccount}/>
+  if (account.needs_username) return (
+    <ProfileModal
+      account={account}
+      token={token}
+      setup
+      onClose={signOut}
+      onSave={setAccount}/>
+  )
 
-  if (!connected && !oura.connected && !mockData) return <main className="auth-page">
-    <Brand/>
-    <Card className="auth-card">
-      <h1>{oura.available ? 'Connect your health data' : 'Connect Google Health'}</h1>
-      <p>Welcome, {account.first_name || account.username}. {oura.available ? 'Link Google Health if you wear a Fitbit, or Oura if you wear a ring,' : 'Link the Google account you use for your health data'} to access competitions and track your goals.</p>
-      {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      <div className="account-setup-actions">
-        <Button block type="primary" size="large" loading={busy} onClick={connectGoogleHealth}>Link Google Health</Button>
-        {oura.available && <Button block size="large" disabled={busy} onClick={connectOura}>Connect Oura</Button>}
-        <Button type="text" onClick={signOut}>Sign out</Button>
-      </div>
-    </Card>
-  </main>
+  if (!connected && !oura.connected && !mockData) return (
+    <main className="auth-page">
+      <Brand/>
+
+      <Card className="auth-card">
+        <h1>{oura.available ? 'Connect your health data' : 'Connect Google Health'}</h1>
+        <p>Welcome, {account.first_name || account.username}. {oura.available ? 'Link Google Health if you wear a Fitbit, or Oura if you wear a ring,' : 'Link the Google account you use for your health data'} to access competitions and track your goals.</p>
+        {error && <StatusMessage kind="error">{error}</StatusMessage>}
+
+        <div className="account-setup-actions">
+          <Button
+            block
+            type="primary"
+            size="large"
+            loading={busy}
+            onClick={connectGoogleHealth}
+          >
+            Link Google Health
+          </Button>
+
+          {oura.available && (
+            <Button
+              block
+              size="large"
+              disabled={busy}
+              onClick={connectOura}
+            >
+              Connect Oura
+            </Button>
+          )}
+
+          <Button type="text" onClick={signOut}>Sign out</Button>
+        </div>
+      </Card>
+    </main>
+  )
 
   // Pulling to sync fetches the days that change, so it stays quick; the Sync button covers longer ranges.
   const pullToSync = () => syncRecent()
   const syncSelectedPeriod = () => loadHealth(view === 'Day' ? { start: date, end: date } : healthPeriodRange(today, period))
   const syncLabel = view === 'Day' ? (date === today ? 'Sync today' : 'Sync selected day') : period.page ? 'Sync selected dates' : `Sync last ${period.days} days`
 
-  return <main className="workspace-page">
-    <PullToRefresh 
-      onRefresh={pullToSync} 
-      refreshing={busy} 
-      disabled={!connected || modal !== null}/>
-    <WorkspaceHeader username={account.username} displayName={[account.first_name, account.last_name].filter(Boolean).join(' ')}
-      incomingCount={requests.incoming.length} onOpenFriends={openFriends} onOpenProfile={() => setModal('profile')} onSignOut={signOut}/>
-    <Modal title="Friends" className="workspace-modal friends-social-modal" width={850} open={modal === 'friends'} footer={null} onCancel={() => setModal(null)} destroyOnHidden>
-      {friendMessage && <StatusMessage kind="success">{friendMessage}</StatusMessage>}
-      {friendError && <StatusMessage kind="error">{friendError}</StatusMessage>}
-      <FriendsSocial token={token} username={account.username} friends={friends} incoming={requests.incoming} outgoing={requests.outgoing} busy={friendBusy}
-        onAdd={sendFriendRequest} onRespond={respondToRequest}/>
-    </Modal>
-    {modal === 'profile' && <ProfileModal account={account} token={token} onClose={() => setModal(null)}
-      onSave={updated => { setAccount(updated); setModal(null) }}
-      onPasswordSet={() => setAccount(current => current && { ...current, has_password: true })}
-      onThemeSaved={theme => setAccount(current => current && { ...current, theme })}>
-      <section className="workspace-sources" aria-labelledby="workspace-sources-title">
-        <h3 id="workspace-sources-title">Health data</h3>
-        {message && <StatusMessage kind="success">{message}</StatusMessage>}
-        {error && <StatusMessage kind="error">{error}</StatusMessage>}
-        {!oura.connected && <GoogleHealthCard connected={googleLinked} busy={busy} onConnect={connectGoogleHealth}
-          onSync={() => void syncRecent()} syncLabel="Sync now"/>}
-        <OuraCard status={oura} busy={busy} googleLinked={googleLinked} onConnect={connectOura} onDisconnect={disconnectOura}
-          onSync={() => void syncRecent()} syncLabel="Sync now"/>
-      </section>
-    </ProfileModal>}
-    <div className="workspace-content">
-      <Tabs activeKey={section} onChange={setSection} items={[
-        { key: 'overview', label: 'Overview' },
-        { key: 'competition', label: 'Competition' },
-      ]}/>
-      <div className="workspace-overview-heading workspace-page-title">
-        <h1>{section === 'overview' ? 'Overview' : 'Competition'}</h1>
+  return (
+    <main className="workspace-page">
+      <PullToRefresh
+        onRefresh={pullToSync}
+        refreshing={busy}
+        disabled={!connected || modal !== null}/>
+
+      <WorkspaceHeader
+        username={account.username}
+        displayName={[account.first_name, account.last_name].filter(Boolean).join(' ')}
+        incomingCount={requests.incoming.length}
+        onOpenFriends={openFriends}
+        onOpenProfile={() => setModal('profile')}
+        onSignOut={signOut}/>
+
+      <Modal
+        title="Friends"
+        className="workspace-modal friends-social-modal"
+        width={850}
+        open={modal === 'friends'}
+        footer={null}
+        onCancel={() => setModal(null)}
+        destroyOnHidden
+      >
+        {friendMessage && <StatusMessage kind="success">{friendMessage}</StatusMessage>}
+        {friendError && <StatusMessage kind="error">{friendError}</StatusMessage>}
+
+        <FriendsSocial
+          token={token}
+          username={account.username}
+          friends={friends}
+          incoming={requests.incoming}
+          outgoing={requests.outgoing}
+          busy={friendBusy}
+          onAdd={sendFriendRequest}
+          onRespond={respondToRequest}/>
+      </Modal>
+
+      {modal === 'profile' && (
+        <ProfileModal
+          account={account}
+          token={token}
+          onClose={() => setModal(null)}
+          onSave={updated => { setAccount(updated); setModal(null) }}
+          onPasswordSet={() => setAccount(current => current && { ...current, has_password: true })}
+          onThemeSaved={theme => setAccount(current => current && { ...current, theme })}
+        >
+          <section className="workspace-sources" aria-labelledby="workspace-sources-title">
+            <h3 id="workspace-sources-title">Health data</h3>
+            {message && <StatusMessage kind="success">{message}</StatusMessage>}
+            {error && <StatusMessage kind="error">{error}</StatusMessage>}
+
+            {!oura.connected && (
+              <GoogleHealthCard
+                connected={googleLinked}
+                busy={busy}
+                onConnect={connectGoogleHealth}
+                onSync={() => void syncRecent()}
+                syncLabel="Sync now"/>
+            )}
+
+            <OuraCard
+              status={oura}
+              busy={busy}
+              googleLinked={googleLinked}
+              onConnect={connectOura}
+              onDisconnect={disconnectOura}
+              onSync={() => void syncRecent()}
+              syncLabel="Sync now"/>
+          </section>
+        </ProfileModal>
+      )}
+
+      <div className="workspace-content">
+        <Tabs
+          activeKey={section}
+          onChange={setSection}
+          items={[
+            { key: 'overview', label: 'Overview' },
+            { key: 'competition', label: 'Competition' },
+          ]}/>
+
+        <div className="workspace-overview-heading workspace-page-title">
+          <h1>{section === 'overview' ? 'Overview' : 'Competition'}</h1>
+        </div>
+
+        {/* While the profile is open it shows these itself. */}
+        {message && modal !== 'profile' && <StatusMessage kind="success">{message}</StatusMessage>}
+        {error && modal !== 'profile' && <StatusMessage kind="error">{error}</StatusMessage>}
+        {oura.connected && oura.needs_reconnect && <StatusMessage kind="error">Oura stopped syncing. Reconnect it in your profile.</StatusMessage>}
+
+        {section === 'competition' && (
+          <CompetitionPanel
+            token={token}
+            username={account.username}
+            friends={friends}
+            mockData={mockData}
+            syncing={busy}
+            refreshVersion={competitionRefresh}
+            onWorkoutChange={() => setCompetitionRefresh(current => current + 1)}
+            onSync={connected ? () => syncRecent() : undefined}/>
+        )}
+
+        {section === 'overview' && (
+          <MetricDashboard
+            token={token}
+            records={records}
+            date={date}
+            today={today}
+            onRecords={mergeRecords}
+            onSections={setDashboardSections}
+            onDateChange={setDate}/>
+        )}
+
+        {section === 'overview' && dashboardSections.includes('health') && (
+          <section className="workspace-health-section" aria-labelledby="workspace-health-title">
+            <div className="workspace-overview-heading">
+              <h2 id="workspace-health-title">Health overview</h2>
+
+              <div className="workspace-health-actions">
+                {connected && <Button disabled={busy} onClick={syncSelectedPeriod}>{syncLabel}</Button>}
+
+                <Segmented<'Day' | 'Trends'>
+                  aria-label="Health view"
+                  options={['Day', 'Trends']}
+                  value={view}
+                  onChange={setView} />
+              </div>
+            </div>
+
+            <div className="workspace-health">
+              {view === 'Day'
+                ? (
+                  <DailyHealth
+                    key={account.username}
+                    records={records}
+                    date={date}
+                    today={today}
+                    username={account.username}
+                    earliest={shiftHealthDate(today, 1 - HEALTH_HISTORY_DAYS)}
+                    onDateChange={setDate}/>
+                )
+                : (
+                  <HealthRecords
+                    records={records}
+                    endDate={today}
+                    period={period}
+                    onPeriodChange={setPeriod}/>
+                )}
+            </div>
+
+            <p className="privacy-note">Choose which goal totals and workout summaries you share with accepted friends in your competition and Friends settings.</p>
+          </section>
+        )}
       </div>
-      {/* While the profile is open it shows these itself. */}
-      {message && modal !== 'profile' && <StatusMessage kind="success">{message}</StatusMessage>}
-      {error && modal !== 'profile' && <StatusMessage kind="error">{error}</StatusMessage>}
-      {oura.connected && oura.needs_reconnect && <StatusMessage kind="error">Oura stopped syncing. Reconnect it in your profile.</StatusMessage>}
-      {section === 'competition' && <CompetitionPanel token={token} username={account.username} friends={friends} mockData={mockData} syncing={busy}
-        refreshVersion={competitionRefresh} onWorkoutChange={() => setCompetitionRefresh(current => current + 1)}
-        onSync={connected ? () => syncRecent() : undefined}/>}
-      {section === 'overview' && <MetricDashboard token={token} records={records} date={date} today={today} onRecords={mergeRecords} onSections={setDashboardSections} onDateChange={setDate}/>}
-      {section === 'overview' && dashboardSections.includes('health') && <section className="workspace-health-section" aria-labelledby="workspace-health-title">
-        <div className="workspace-overview-heading">
-          <h2 id="workspace-health-title">Health overview</h2>
-          <div className="workspace-health-actions">
-            {connected && <Button disabled={busy} onClick={syncSelectedPeriod}>{syncLabel}</Button>}
-            <Segmented<'Day' | 'Trends'> aria-label="Health view" options={['Day', 'Trends']} value={view} onChange={setView} />
-          </div>
-        </div>
-        <div className="workspace-health">
-          {view === 'Day'
-            ? <DailyHealth key={account.username} records={records} date={date} today={today} username={account.username}
-              earliest={shiftHealthDate(today, 1 - HEALTH_HISTORY_DAYS)} onDateChange={setDate}/>
-            : <HealthRecords records={records} endDate={today} period={period} onPeriodChange={setPeriod}/>}
-        </div>
-        <p className="privacy-note">Choose which goal totals and workout summaries you share with accepted friends in your competition and Friends settings.</p>
-      </section>}
-    </div>
-    <WorkoutSession token={token} refreshVersion={competitionRefresh} onChange={() => setCompetitionRefresh(current => current + 1)}/>
-  </main>
+
+      <WorkoutSession
+        token={token}
+        refreshVersion={competitionRefresh}
+        onChange={() => setCompetitionRefresh(current => current + 1)}/>
+    </main>
+  )
 }
 
 export default WorkspacePage

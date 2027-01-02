@@ -4,11 +4,13 @@ import { ThemeProvider, useTheme } from '@/shared/theme/ThemeProvider/ThemeProvi
 
 function Probe() {
   const { preference, resolved, setPreference } = useTheme()
-  return <>
-    <p>{preference}:{resolved}</p>
-    <button type="button" onClick={() => setPreference('dark')}>Dark</button>
-    <button type="button" onClick={() => setPreference('system')}>Device</button>
-  </>
+  return (
+    <>
+      <p>{preference}:{resolved}</p>
+      <button type="button" onClick={() => setPreference('dark')}>Dark</button>
+      <button type="button" onClick={() => setPreference('system')}>Device</button>
+    </>
+  )
 }
 
 describe('ThemeProvider', () => {
