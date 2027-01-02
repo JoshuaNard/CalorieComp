@@ -24,3 +24,6 @@ export async function apiRequest<T>(path: string, token?: string, options: Reque
   if (!response.ok) throw new ApiRequestError((payload as ApiError | undefined)?.error ?? 'Something went wrong. Please try again.', response.status)
   return payload as T
 }
+
+/** What to show for a failure: its own message if it has one. */
+export const errorMessage = (caught: unknown, fallback: string) => caught instanceof Error ? caught.message : fallback
