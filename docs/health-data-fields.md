@@ -29,5 +29,8 @@ Each person syncs from one source: Oura if it's connected, otherwise Google Heal
 | Steps, active and total calories | Daily totals only. |
 | Distance | Not measured. Oura reports how far walking would have burned the same energy, so cycling or lifting adds distance too. |
 | Sleep | Sessions, naps, five-minute stages and heart rate. Oura uploads sleep only when its app is opened, so catch-up syncs recheck the last seven days. |
+| Overnight vitals | Heart rate variability, breathing rate and lowest heart rate (shown as resting heart rate) from the main sleep, and average blood oxygen, which needs the SpO2 scope. |
+| VO₂ max | Needs the Heart Health scope. |
+| Active zone minutes | Not available. |
 | Workouts | Type, duration, calories and distance traveled. |
 | Workouts timed in the app | Heart rate comes from the ring. Calories and distance come from workouts Oura recorded during it. Steps aren't available, and only a long pause ends a forgotten workout. |

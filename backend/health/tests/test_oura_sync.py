@@ -47,7 +47,7 @@ class OuraTestCase(TestCase):
             user=self.user, access_token_encrypted=encrypt_token("access"),
             refresh_token_encrypted=encrypt_token("refresh"), token_expiry=timezone.now() + timedelta(days=1),
         )
-        self.responses = {"daily_activity": [activity()], "sleep": [night()], "workout": [], "heartrate": []}
+        self.responses = {"daily_activity": [activity()], "sleep": [night()], "workout": [], "heartrate": [], "daily_spo2": [], "vO2_max": []}
         self.status = 200
         self.statuses = {}
         patcher = patch("health.oura_sync.requests.get", side_effect=self.respond)
@@ -130,6 +130,33 @@ class OuraSyncTests(OuraTestCase):
         self.responses["sleep"] = []
         sync_daily_health(self.user, earlier, DAY)
         self.assertEqual(list(HealthRecord.objects.filter(data_type="sleep").values_list("recorded_on", flat=True)), [earlier])
+
+    def test_vitals_for_the_overview_come_from_the_main_sleep(self):
+        self.responses["sleep"] = [
+            night(type="late_nap", total_sleep_duration=1200, average_hrv=20, lowest_heart_rate=70, average_breath=17.0),
+            night(average_hrv=48, lowest_heart_rate=52, average_breath=14.5),
+        ]
+        self.responses["daily_spo2"] = [{"day": DAY.isoformat(), "spo2_percentage": {"average": 97.2}}]
+        self.responses["vO2_max"] = [{"day": DAY.isoformat(), "vo2_max": 44}]
+        sync_daily_health(self.user, DAY, DAY)
+        self.assertEqual(self.record("daily-heart-rate-variability").value, {"averageHeartRateVariabilityMilliseconds": 48})
+        self.assertEqual(self.record("daily-resting-heart-rate").value, {"beatsPerMinute": 52})
+        self.assertEqual(self.record("daily-respiratory-rate").value, {"breathsPerMinute": 14.5})
+        self.assertEqual(self.record("daily-oxygen-saturation").value, {"averagePercentage": 97.2})
+        self.assertEqual(self.record("daily-vo2-max").value, {"vo2Max": 44})
+        self.responses["sleep"] = []
+        sync_daily_health(self.user, DAY, DAY)
+        self.assertFalse(HealthRecord.objects.filter(data_type="daily-resting-heart-rate").exists())
+
+    def test_the_rest_syncs_without_the_optional_permissions(self):
+        self.statuses = {"daily_spo2": 403, "vO2_max": 401}
+        self.assertEqual(sync_daily_health(self.user, DAY, DAY), 6)
+        self.connection.refresh_from_db()
+        self.assertFalse(self.connection.needs_reconnect)
+        self.responses["daily_spo2"] = [{"day": DAY.isoformat(), "spo2_percentage": None}]
+        self.statuses = {}
+        sync_daily_health(self.user, DAY, DAY)
+        self.assertFalse(HealthRecord.objects.filter(data_type="daily-oxygen-saturation").exists())
 
     def test_asks_for_a_day_either_side_but_stores_only_the_requested_days(self):
         self.responses["daily_activity"] = [activity(DAY + timedelta(days=offset)) for offset in (-1, 0, 1)]

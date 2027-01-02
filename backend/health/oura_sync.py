@@ -1,4 +1,4 @@
-"""Import Oura's daily activity, sleep and workouts, stored in the format Google Health uses so the rest of the app reads both."""
+"""Import Oura's daily activity, sleep, vitals and workouts, stored in the format Google Health uses so the rest of the app reads both."""
 import logging
 import re
 from datetime import UTC, date, datetime, timedelta
@@ -16,6 +16,7 @@ SLEEP_STAGES = {"1": "DEEP", "2": "LIGHT", "3": "REM", "4": "AWAKE"}
 STAGE_LENGTH = timedelta(minutes=5)
 # Sleep the wearer deleted, or that Oura detected and they rejected.
 IGNORED_SLEEP = {"deleted", "rest"}
+SLEEP_DATA_TYPES = ["sleep", "daily-heart-rate-variability", "daily-resting-heart-rate", "daily-respiratory-rate"]
 # Oura's names for activities the app already has another name for.
 WORKOUT_NAMES = {"CYCLING": "BIKING", "OTHER": "WORKOUT", "": "WORKOUT"}
 
@@ -41,6 +42,16 @@ def documents(token: str, name: str, start_day: date, end_day: date) -> list[dic
         "end_date": (end_day + timedelta(days=1)).isoformat(),
     })
     return [item for item in found if start_day <= date.fromisoformat(item["day"]) <= end_day]
+
+
+def optional_documents(token: str, name: str, start_day: date, end_day: date) -> list[dict]:
+    """Like documents, but nothing if Oura refuses: the wearer may not have allowed it, and the rest still syncs."""
+    try:
+        return documents(token, name, start_day, end_day)
+    except requests.HTTPError as exc:
+        if exc.response.status_code not in (401, 403):
+            logger.warning("Oura %s failed (HTTP %s)", name, exc.response.status_code)
+        return []
 
 
 def activity_values(activity: dict) -> dict[str, dict]:
@@ -98,10 +109,30 @@ def sleep_stages(sleep: dict, start: datetime, end: datetime) -> list[dict]:
     return stages
 
 
+def longest_first(sleeps: list[dict]) -> list[dict]:
+    return sorted(sleeps, key=lambda sleep: sleep.get("total_sleep_duration") or 0, reverse=True)
+
+
+def main_sleep_of(sleeps: list[dict]) -> dict | None:
+    """The day's longest sleep that isn't a late nap."""
+    return next((sleep for sleep in longest_first(sleeps) if sleep.get("type") != "late_nap"), None)
+
+
+def overnight_vitals(sleeps: list[dict]) -> dict[str, dict]:
+    sleep = main_sleep_of(sleeps) or {}
+    vitals = {
+        "daily-heart-rate-variability": ("averageHeartRateVariabilityMilliseconds", sleep.get("average_hrv")),
+        # The lowest overnight, which is the closest Oura has to a daily resting heart rate.
+        "daily-resting-heart-rate": ("beatsPerMinute", sleep.get("lowest_heart_rate")),
+        "daily-respiratory-rate": ("breathsPerMinute", sleep.get("average_breath")),
+    }
+    return {data_type: {field: value} for data_type, (field, value) in vitals.items() if value}
+
+
 def sleep_sessions(sleeps: list[dict]) -> list[dict]:
-    """One day's sleep, longest first. The longest that isn't a late nap is the main sleep."""
-    sleeps = sorted(sleeps, key=lambda sleep: sleep.get("total_sleep_duration") or 0, reverse=True)
-    main_sleep = next((sleep for sleep in sleeps if sleep.get("type") != "late_nap"), None)
+    """One day's sleep, longest first."""
+    sleeps = longest_first(sleeps)
+    main_sleep = main_sleep_of(sleeps)
     sessions = []
     for sleep in sleeps:
         start = datetime.fromisoformat(sleep["bedtime_start"])
@@ -200,6 +231,8 @@ def sync_oura(user, start_day: date, end_day: date) -> int:
         if exc.response.status_code == 401 and mark_token_rejected(user, token):
             raise OuraReconnectRequired("Oura access was removed. Reconnect Oura and allow every permission.") from exc
         raise
+    blood_oxygen = optional_documents(token, "daily_spo2", start_day, end_day)
+    fitness = optional_documents(token, "vO2_max", start_day, end_day)
 
     values = {}
     for activity in activities:
@@ -211,14 +244,24 @@ def sync_oura(user, start_day: date, end_day: date) -> int:
             sleeps_by_day.setdefault(date.fromisoformat(sleep["day"]), []).append(sleep)
     for day, day_sleeps in sleeps_by_day.items():
         values["sleep", day] = {"sessions": sleep_sessions(day_sleeps)}
+        for data_type, value in overnight_vitals(day_sleeps).items():
+            values[data_type, day] = value
+    for item in blood_oxygen:
+        average = (item.get("spo2_percentage") or {}).get("average")
+        # Oura may report zero for a night it couldn't measure.
+        if average:
+            values["daily-oxygen-saturation", date.fromisoformat(item["day"])] = {"averagePercentage": average}
+    for item in fitness:
+        if item.get("vo2_max"):
+            values["daily-vo2-max", date.fromisoformat(item["day"])] = {"vo2Max": item["vo2_max"]}
 
     for (data_type, day), value in values.items():
         HealthRecord.objects.update_or_create(
             user=user, data_type=data_type, recorded_on=day, defaults={"value": value, "source": "oura"},
         )
-    # Sleep deleted in the Oura app since the last sync.
+    # Sleep deleted in the Oura app since the last sync, along with the vitals measured during it.
     HealthRecord.objects.filter(
-        user=user, data_type="sleep", source="oura", recorded_on__range=(start_day, end_day),
+        user=user, data_type__in=SLEEP_DATA_TYPES, source="oura", recorded_on__range=(start_day, end_day),
     ).exclude(recorded_on__in=sleeps_by_day).delete()
 
     workouts_by_day = {start_day + timedelta(days=offset): [] for offset in range((end_day - start_day).days + 1)}

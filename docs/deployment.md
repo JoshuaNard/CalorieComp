@@ -84,7 +84,7 @@ While the OAuth app is in **Testing**:
 
 ### 8. Oura (optional)
 
-Create an API application in [Oura's developer portal](https://cloud.ouraring.com/oauth/applications) with the redirect URI `https://<your domain>/api/providers/oura/callback/`, plus `http://localhost:8000/api/providers/oura/callback/` for development. Put its client ID and secret in `caloriecomp.env`, then restart the API and the watcher. The Oura option stays hidden until both are set.
+Create an API application in [Oura's developer portal](https://cloud.ouraring.com/oauth/applications) with the redirect URI `https://<your domain>/api/providers/oura/callback/`, plus `http://localhost:8000/api/providers/oura/callback/` for development. Under **Scopes**, check only Daily and Workout (both required), plus Heartrate, SpO2 and Heart Health: CalorieComp asks each person for every scope checked there. Put its client ID and secret in `caloriecomp.env`, then restart the API and the watcher. The Oura option stays hidden until both are set.
 
 - Oura limits an application to 10 users until it approves it.
 - Gen3 and newer rings need an active Oura Membership for API access.

@@ -49,9 +49,8 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const [googleLinked, setGoogleLinked] = useState(false)
   const [oura, setOura] = useState<OuraStatus>({ available: false, connected: false })
   // Oura replaces Google Health while it's connected.
-  const usingGoogle = googleLinked && !oura.connected
-  // Whether there's a source to sync from now. Oura can't sync while it needs reconnecting.
-  const connected = usingGoogle || (oura.connected && !oura.needs_reconnect)
+  // This is whether there's a source to sync from now: Oura can't sync while it needs reconnecting.
+  const connected = oura.connected ? !oura.needs_reconnect : googleLinked
   const [mockData, setMockData] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -322,9 +321,7 @@ function WorkspacePage({ token, onSignOut }: Props) {
   if (account.needs_username) return <ProfileModal account={account} token={token} setup
     onClose={signOut} onSave={setAccount}/>
 
-  const hasHealthData = connected || oura.connected || mockData
-
-  if (!hasHealthData) return <main className="auth-page">
+  if (!connected && !oura.connected && !mockData) return <main className="auth-page">
     <Brand/>
     <Card className="auth-card">
       <h1>{oura.available ? 'Connect your health data' : 'Connect Google Health'}</h1>
@@ -356,7 +353,17 @@ function WorkspacePage({ token, onSignOut }: Props) {
     {modal === 'profile' && <ProfileModal account={account} token={token} onClose={() => setModal(null)}
       onSave={updated => { setAccount(updated); setModal(null) }}
       onPasswordSet={() => setAccount(current => current && { ...current, has_password: true })}
-      onThemeSaved={theme => setAccount(current => current && { ...current, theme })}/> }
+      onThemeSaved={theme => setAccount(current => current && { ...current, theme })}>
+      <section className="workspace-sources" aria-labelledby="workspace-sources-title">
+        <h3 id="workspace-sources-title">Health data</h3>
+        {message && <StatusMessage kind="success">{message}</StatusMessage>}
+        {error && <StatusMessage kind="error">{error}</StatusMessage>}
+        {!oura.connected && <GoogleHealthCard connected={googleLinked} busy={busy} onConnect={connectGoogleHealth}
+          onSync={() => void syncRecent()} syncLabel="Sync now"/>}
+        <OuraCard status={oura} busy={busy} googleLinked={googleLinked} onConnect={connectOura} onDisconnect={disconnectOura}
+          onSync={() => void syncRecent()} syncLabel="Sync now"/>
+      </section>
+    </ProfileModal>}
     <div className="workspace-content">
       <Tabs activeKey={section} onChange={setSection} items={[
         { key: 'overview', label: 'Overview' },
@@ -365,8 +372,10 @@ function WorkspacePage({ token, onSignOut }: Props) {
       <div className="workspace-overview-heading workspace-page-title">
         <h1>{section === 'overview' ? 'Overview' : 'Competition'}</h1>
       </div>
-      {message && <StatusMessage kind="success">{message}</StatusMessage>}
-      {error && <StatusMessage kind="error">{error}</StatusMessage>}
+      {/* While the profile is open it shows these itself. */}
+      {message && modal !== 'profile' && <StatusMessage kind="success">{message}</StatusMessage>}
+      {error && modal !== 'profile' && <StatusMessage kind="error">{error}</StatusMessage>}
+      {oura.connected && oura.needs_reconnect && <StatusMessage kind="error">Oura stopped syncing. Reconnect it in your profile.</StatusMessage>}
       {section === 'competition' && <CompetitionPanel token={token} username={account.username} friends={friends} mockData={mockData} syncing={busy}
         refreshVersion={competitionRefresh} onWorkoutChange={() => setCompetitionRefresh(current => current + 1)}
         onSync={connected ? () => syncRecent() : undefined}/>}
@@ -374,20 +383,16 @@ function WorkspacePage({ token, onSignOut }: Props) {
       {section === 'overview' && dashboardSections.includes('health') && <section className="workspace-health-section" aria-labelledby="workspace-health-title">
         <div className="workspace-overview-heading">
           <h2 id="workspace-health-title">Health overview</h2>
-          {hasHealthData && <Segmented<'Day' | 'Trends'> aria-label="Health view" options={['Day', 'Trends']} value={view} onChange={setView} />}
-        </div>
-        <div className={`workspace-dashboard ${connected || oura.connected ? '' : 'workspace-dashboard-single'}`}>
-          <div className="workspace-health">
-            {hasHealthData && (view === 'Day'
-              ? <DailyHealth key={account.username} records={records} date={date} today={today} username={account.username}
-                earliest={shiftHealthDate(today, 1 - HEALTH_HISTORY_DAYS)} onDateChange={setDate}/>
-              : <HealthRecords records={records} endDate={today} period={period} onPeriodChange={setPeriod}/>)}
+          <div className="workspace-health-actions">
+            {connected && <Button disabled={busy} onClick={syncSelectedPeriod}>{syncLabel}</Button>}
+            <Segmented<'Day' | 'Trends'> aria-label="Health view" options={['Day', 'Trends']} value={view} onChange={setView} />
           </div>
-          {(connected || oura.connected) && <div className="workspace-sidebar">
-            {usingGoogle && <GoogleHealthCard connected busy={busy} onConnect={connectGoogleHealth} onSync={syncSelectedPeriod} syncLabel={syncLabel}/>}
-            <OuraCard status={oura} busy={busy} googleLinked={googleLinked} onConnect={connectOura} onDisconnect={disconnectOura}
-              onSync={syncSelectedPeriod} syncLabel={syncLabel}/>
-          </div>}
+        </div>
+        <div className="workspace-health">
+          {view === 'Day'
+            ? <DailyHealth key={account.username} records={records} date={date} today={today} username={account.username}
+              earliest={shiftHealthDate(today, 1 - HEALTH_HISTORY_DAYS)} onDateChange={setDate}/>
+            : <HealthRecords records={records} endDate={today} period={period} onPeriodChange={setPeriod}/>}
         </div>
         <p className="privacy-note">Choose which goal totals and workout summaries you share with accepted friends in your competition and Friends settings.</p>
       </section>}

@@ -24,7 +24,6 @@ logger = logging.getLogger(__name__)
 OURA_AUTH_URI = "https://cloud.ouraring.com/oauth/authorize"
 OURA_TOKEN_URI = "https://api.ouraring.com/oauth/token"
 OURA_REVOKE_URI = "https://api.ouraring.com/oauth/revoke"
-OURA_SCOPES = ("daily", "heartrate", "workout")
 
 SESSION_KEY = "oura_link"
 LINK_SECONDS = 600
@@ -37,12 +36,12 @@ class OuraReconnectRequired(ValueError):
 
 
 def build_authorization_url(state: str, verifier: str) -> str:
+    # Without a scope, Oura asks for exactly the permissions the API application is registered for.
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=")
     return f"{OURA_AUTH_URI}?" + urlencode({
         "response_type": "code",
         "client_id": settings.OURA_CLIENT_ID,
         "redirect_uri": settings.OURA_REDIRECT_URI,
-        "scope": " ".join(OURA_SCOPES),
         "state": state,
         "code_challenge": challenge.decode("ascii"),
         "code_challenge_method": "S256",

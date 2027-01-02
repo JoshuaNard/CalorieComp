@@ -59,7 +59,7 @@ class OuraConnectionTests(TestCase):
     def test_linking_stores_encrypted_tokens(self, post):
         post.return_value = oura_response(NEW_TOKENS)
         params = self.start()
-        self.assertEqual(params["scope"], "daily heartrate workout")
+        self.assertNotIn("scope", params)
         self.assertEqual(self.callback(code="code", state=params["state"]), "http://localhost:3000?oura=connected")
 
         sent = post.call_args.kwargs["data"]
