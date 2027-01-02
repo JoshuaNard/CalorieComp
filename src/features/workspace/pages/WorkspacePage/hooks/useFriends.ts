@@ -55,3 +55,5 @@ export function useFriends(token: string, onFriendAdded: () => void) {
 
   return { friends, requests, busy, message, error, loadFriends, refreshFriends, sendRequest, respondToRequest }
 }
+
+export type Friends = ReturnType<typeof useFriends>

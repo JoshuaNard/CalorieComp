@@ -224,20 +224,6 @@
       "count": 5
     }
   },
-  "src/features/workspace/pages/WorkspacePage/WorkspacePage.tsx": {
-    "@stylistic/max-len": {
-      "count": 3
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
   "src/shared/api/client.ts": {
     "@stylistic/max-len": {
       "count": 1

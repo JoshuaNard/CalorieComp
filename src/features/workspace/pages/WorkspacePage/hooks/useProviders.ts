@@ -54,3 +54,5 @@ export function useProviders(token: string, { setBusy, setMessage, setError }: S
 
   return { ...providers, connected, setProviders, connectGoogleHealth, connectOura, disconnectOura }
 }
+
+export type ProviderLinks = ReturnType<typeof useProviders>
