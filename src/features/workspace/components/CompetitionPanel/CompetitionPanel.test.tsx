@@ -184,4 +184,58 @@ describe('CompetitionPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Customize competition' }))
     expect(await screen.findByRole('dialog', { name: 'Customize competition' })).toBeInTheDocument()
   })
+
+  describe('while customizing', () => {
+    const highlights = () => screen.getByLabelText('Show Highlights')
+
+    async function hideHighlights() {
+      fireEvent.click(await screen.findByLabelText('Customize competition'))
+      fireEvent.click(await screen.findByLabelText('Show Highlights'))
+      expect(highlights()).not.toBeChecked()
+    }
+
+    it('keeps unsaved changes and shows the error when saving fails', async () => {
+      const api = mockApi()
+      render(<CompetitionPanel token="token" friends={[]}/>)
+      await hideHighlights()
+      api.mockImplementation(async () => new Response(JSON.stringify({ error: 'Could not save the layout' }), { status: 503 }))
+      fireEvent.click(screen.getByText('Save layout'))
+      expect(await screen.findByText('Could not save the layout')).toBeInTheDocument()
+      expect(highlights()).not.toBeChecked()
+    })
+
+    it('keeps unsaved changes when a sync reloads the competition', async () => {
+      const api = mockApi()
+      const loads = () => api.mock.calls.filter(([path]) => String(path).endsWith('/competition/')).length
+
+      const { rerender } = render(
+        <CompetitionPanel
+          token="token"
+          friends={[]}
+          refreshVersion={0}/>,
+      )
+
+      await hideHighlights()
+
+      rerender(
+        <CompetitionPanel
+          token="token"
+          friends={[]}
+          refreshVersion={1}/>,
+      )
+
+      await waitFor(() => expect(loads()).toBe(2))
+      await waitFor(() => expect(screen.getByLabelText('Refresh competition')).toBeEnabled())
+      expect(highlights()).not.toBeChecked()
+    })
+
+    it('starts again from the saved layout after cancelling', async () => {
+      mockApi()
+      render(<CompetitionPanel token="token" friends={[]}/>)
+      await hideHighlights()
+      fireEvent.click(screen.getByText('Cancel'))
+      fireEvent.click(screen.getByLabelText('Customize competition'))
+      await waitFor(() => expect(highlights()).toBeChecked())
+    })
+  })
 })

@@ -184,6 +184,7 @@ export function CompetitionPanel({ token, username, friends, mockData, syncing, 
         open={dialog === 'customize'}
         view={view}
         saving={busy}
+        error={error}
         onCancel={() => setDialog(null)}
         onSave={next => void save({ ...preferencesOf(competition), view: next })}/>
     </section>

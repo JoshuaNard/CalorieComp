@@ -14,6 +14,7 @@ describe('CompetitionCustomize', () => {
         open
         view={view}
         saving={false}
+        error=""
         onCancel={vi.fn()}
         onSave={onSave}/>,
     )

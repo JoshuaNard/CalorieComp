@@ -1,5 +1,6 @@
 import { Modal, Segmented, Select } from 'antd'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
 import { knownSections, metrics, viewSections } from '../competitionGoals'
 import type { CompetitionView, SectionKey } from '../competitionGoals'
 import { CustomizeRow } from './CustomizeRow'
@@ -17,21 +18,28 @@ type Props = {
   open: boolean
   view: CompetitionView
   saving: boolean
+  error: string
   onCancel: () => void
   onSave: (view: CompetitionView) => void
 }
 
-export function CompetitionCustomize({ open, view, saving, onCancel, onSave }: Props) {
+export function CompetitionCustomize({ open, view, saving, error, onCancel, onSave }: Props) {
   const [rows, setRows] = useState<Row[]>(() => rowsOf(view))
   const [feedScope, setFeedScope] = useState(view.feed_scope)
   const [metric, setMetric] = useState(view.metric)
 
-  useEffect(() => {
-    if (!open) return
-    setRows(rowsOf(view))
-    setFeedScope(view.feed_scope)
-    setMetric(view.metric)
-  }, [open, view])
+  const [wasOpen, setWasOpen] = useState(open)
+
+  // Start from the saved layout only on opening, so a sync or a failed save doesn't undo unsaved changes.
+  if (open !== wasOpen) {
+    setWasOpen(open)
+
+    if (open) {
+      setRows(rowsOf(view))
+      setFeedScope(view.feed_scope)
+      setMetric(view.metric)
+    }
+  }
 
   function move(index: number, offset: number) {
     setRows(current => {
@@ -57,6 +65,8 @@ export function CompetitionCustomize({ open, view, saving, onCancel, onSave }: P
       onOk={() => onSave({ sections: rows.filter(row => row.visible).map(row => row.key), feed_scope: feedScope, metric })}
       destroyOnHidden
     >
+      {error && <StatusMessage kind="error">{error}</StatusMessage>}
+
       <div className="competition-settings">
         <h3>Sections</h3>
         <p className="competition-customize-hint">Turn sections on or off and arrange them in the order you want.</p>
