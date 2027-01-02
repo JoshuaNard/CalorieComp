@@ -4,9 +4,11 @@ const RETRY_MS = 30 * 1000
 function midTask() {
   const dialogOpen = Array.from(document.querySelectorAll('[role="dialog"]'))
     .some(dialog => !dialog.closest('[style*="display: none"]'))
+
   const formStarted = Array.from(document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
     'form input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), form textarea',
   )).some(field => field.value !== '')
+
   return dialogOpen || formStarted || document.querySelector('input:focus, textarea:focus') !== null
 }
 
@@ -27,11 +29,13 @@ export function keepAppUpdated(reload = () => window.location.reload()) {
     updateReady = false
     reload()
   }
+
   const onNewWorker = () => {
     updateReady = hadWorker
     hadWorker = true
     reloadWhenFree()
   }
+
   const onVisible = () => {
     if (document.visibilityState !== 'visible') return
     if (updateReady) reloadWhenFree()
@@ -41,6 +45,7 @@ export function keepAppUpdated(reload = () => window.location.reload()) {
   workers.addEventListener('controllerchange', onNewWorker)
   document.addEventListener('visibilitychange', onVisible)
   const timer = setInterval(reloadWhenFree, RETRY_MS)
+
   return () => {
     workers.removeEventListener('controllerchange', onNewWorker)
     document.removeEventListener('visibilitychange', onVisible)

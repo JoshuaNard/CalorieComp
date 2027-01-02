@@ -1,0 +1,225 @@
+{
+  "src/features/auth/pages/AuthPage/AuthPage.tsx": {
+    "@stylistic/max-len": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/CompetitionPanel/CompetitionPanel.test.tsx": {
+    "@stylistic/max-len": {
+      "count": 8
+    }
+  },
+  "src/features/workspace/components/CompetitionPanel/competitionGoals.ts": {
+    "@stylistic/max-len": {
+      "count": 4
+    }
+  },
+  "src/features/workspace/components/DailyHealth/DailyHealth.tsx": {
+    "@stylistic/max-len": {
+      "count": 5
+    },
+    "@stylistic/max-statements-per-line": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    },
+    "react/no-multi-comp": {
+      "count": 2
+    }
+  },
+  "src/features/workspace/components/FriendsSocial/FriendsSocial.test.tsx": {
+    "@stylistic/max-statements-per-line": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/FriendsSocial/FriendsSocial.tsx": {
+    "@stylistic/max-len": {
+      "count": 7
+    },
+    "@stylistic/max-statements-per-line": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "react/no-multi-comp": {
+      "count": 7
+    }
+  },
+  "src/features/workspace/components/HealthRecords/HealthRecords.tsx": {
+    "@stylistic/max-statements-per-line": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/MetricDashboard/MetricDashboard.tsx": {
+    "@stylistic/max-len": {
+      "count": 7
+    },
+    "@stylistic/max-statements-per-line": {
+      "count": 3
+    },
+    "local/require-test": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    },
+    "react/no-multi-comp": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/OuraCard/OuraCard.tsx": {
+    "@stylistic/max-len": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/ProfileModal/ProfileModal.tsx": {
+    "@stylistic/max-len": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "react/no-multi-comp": {
+      "count": 2
+    }
+  },
+  "src/features/workspace/components/WorkoutCheckIn/CheckInPhotos.tsx": {
+    "local/require-test": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/WorkoutCheckIn/LiveCamera.tsx": {
+    "@stylistic/max-len": {
+      "count": 2
+    },
+    "@stylistic/max-statements-per-line": {
+      "count": 1
+    },
+    "local/require-test": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/WorkoutCheckIn/WorkoutCheckIn.test.tsx": {
+    "@stylistic/max-len": {
+      "count": 2
+    }
+  },
+  "src/features/workspace/components/WorkoutCheckIn/WorkoutCheckIn.tsx": {
+    "@stylistic/max-len": {
+      "count": 2
+    },
+    "@stylistic/max-statements-per-line": {
+      "count": 5
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/WorkoutFeed/WorkoutFeed.tsx": {
+    "@stylistic/max-len": {
+      "count": 3
+    },
+    "@stylistic/max-statements-per-line": {
+      "count": 3
+    },
+    "local/require-test": {
+      "count": 1
+    },
+    "react/no-multi-comp": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/WorkoutSession/WorkoutEditor.tsx": {
+    "local/require-test": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/WorkoutSession/WorkoutSession.test.tsx": {
+    "@stylistic/max-len": {
+      "count": 1
+    },
+    "@stylistic/max-statements-per-line": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/components/WorkoutSession/WorkoutSession.tsx": {
+    "@stylistic/max-statements-per-line": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-statements": {
+      "count": 1
+    }
+  },
+  "src/features/workspace/pages/WorkspacePage/WorkspacePage.test.tsx": {
+    "@stylistic/max-len": {
+      "count": 1
+    },
+    "@stylistic/max-statements-per-line": {
+      "count": 5
+    }
+  },
+  "src/shared/api/client.ts": {
+    "@stylistic/max-len": {
+      "count": 1
+    }
+  },
+  "src/shared/components/Brand/Brand.tsx": {
+    "@stylistic/max-len": {
+      "count": 1
+    }
+  },
+  "src/shared/components/PullToRefresh/PullToRefresh.test.tsx": {
+    "@stylistic/max-statements-per-line": {
+      "count": 2
+    }
+  },
+  "src/shared/theme/ThemeProvider/ThemeProvider.test.tsx": {
+    "@stylistic/max-statements-per-line": {
+      "count": 1
+    }
+  }
+}

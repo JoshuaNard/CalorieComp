@@ -11,9 +11,11 @@ export async function notificationStatus(token: string) {
   const registration = await navigator.serviceWorker.getRegistration()
   if (!registration?.active) return null
   const subscription = await registration.pushManager.getSubscription()
+
   const endpointHash = subscription ? Array.from(new Uint8Array(await crypto.subtle.digest(
     'SHA-256', new TextEncoder().encode(subscription.endpoint),
   )), byte => byte.toString(16).padStart(2, '0')).join('') : ''
+
   const result = await apiRequest<PushStatus>(`/workout-notifications/${endpointHash ? `?endpoint_hash=${endpointHash}` : ''}`, token)
   return { registration, subscription, ...result }
 }
@@ -25,10 +27,12 @@ function applicationServerKey(value: string) {
 
 export async function enableWorkoutNotifications(token: string, status: NonNullable<Awaited<ReturnType<typeof notificationStatus>>>) {
   if (!status.public_key) throw new Error('Workout notifications are not configured on this server.')
+
   const subscription = status.subscription ?? await status.registration.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: applicationServerKey(status.public_key),
   })
+
   await apiRequest('/workout-notifications/', token, {
     method: 'POST', body: JSON.stringify(subscription.toJSON()),
   })
@@ -39,6 +43,7 @@ export async function disableWorkoutNotifications(token: string) {
   const registration = await navigator.serviceWorker.getRegistration()
   const subscription = await registration?.pushManager.getSubscription()
   if (!subscription) return
+
   try {
     await apiRequest('/workout-notifications/', token, {
       method: 'DELETE', body: JSON.stringify({ endpoint: subscription.endpoint }),

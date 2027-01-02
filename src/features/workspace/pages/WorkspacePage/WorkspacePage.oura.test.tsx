@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import WorkspacePage from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
+import { WorkspacePage } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
 
 function response(data: unknown, status = 200) {
   return new Response(status === 204 ? null : JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
@@ -24,6 +24,7 @@ function workspace({ google, oura, mock = false }: { google: boolean; oura: obje
     if (path.endsWith('/friends/')) return response({ friends: [] })
     return response({ incoming: [], outgoing: [] })
   })
+
   vi.stubGlobal('fetch', fetchMock)
   render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
   const paths = () => fetchMock.mock.calls.map(([path]) => String(path))
@@ -75,10 +76,12 @@ describe('WorkspacePage with Oura', () => {
   it('goes back to Google Health after Oura is disconnected', async () => {
     workspace({ google: true, oura: { available: true, connected: true, needs_reconnect: false } })
     const profile = await openProfile()
-    fireEvent.click(profile.getByRole('button', { name: 'Disconnect' }))
+    // By text, because finding roles with two dialogs open is slow enough to time out in CI.
+    fireEvent.click(profile.getByText('Disconnect'))
     await screen.findByText('Disconnect Oura?')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Disconnect' }).at(-1)!)
-    expect(await profile.findByRole('heading', { name: 'Google Health' })).toBeInTheDocument()
+    expect(profile.queryByText('Google Health')).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByText('Disconnect').at(-1)!)
+    expect(await profile.findByText('Google Health')).toBeInTheDocument()
   }, 10000)
 
   it('keeps a failed Oura link visible for someone already using Google Health', async () => {

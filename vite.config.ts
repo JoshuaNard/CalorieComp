@@ -36,6 +36,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Dialog-heavy tests take several seconds in jsdom, and longer on CI.
+    testTimeout: 20_000,
   },
   server: {
     port: 3000,

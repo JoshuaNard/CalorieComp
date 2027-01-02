@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import WorkoutCheckIn from './WorkoutCheckIn'
+import { WorkoutCheckIn } from './WorkoutCheckIn'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -13,13 +13,16 @@ describe('WorkoutCheckIn', () => {
       if (String(input).endsWith('/check-ins/') && !options?.method) return new Response(JSON.stringify({ workout_in_progress: false, pending, recent_workouts: recent }), { status: 200 })
       return new Response(JSON.stringify({ id: 1 }), { status: 200 })
     })
+
     const frontStop = vi.fn()
     const rearStop = vi.fn()
+
     const getUserMedia = vi.fn(async (constraints: MediaStreamConstraints) => {
       const facing = (constraints.video as MediaTrackConstraints).facingMode as ConstrainDOMStringParameters
       if (facing.exact === 'environment') expect(frontStop).toHaveBeenCalledOnce()
       return { getTracks: () => [{ stop: facing.exact === 'user' ? frontStop : rearStop }] } as unknown as MediaStream
     })
+
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } })
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
     vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(720)
@@ -48,12 +51,14 @@ describe('WorkoutCheckIn', () => {
     expect(await screen.findByRole('dialog', { name: pending.length ? 'Review check-in' : 'Choose your workout' })).toBeInTheDocument()
     expect(rearStop).toHaveBeenCalledOnce()
     const dialog = within(screen.getByRole('dialog'))
+
     const submit = async (button: string, path: string) => {
       fireEvent.click(dialog.getByRole('button', { name: button }))
       await waitFor(() => expect(onChange).toHaveBeenCalledOnce())
       const request = fetchMock.mock.calls.find(([input, options]) => input === path && options?.method === 'POST')?.[1]
       return request!
     }
+
     return { submit, dialog }
   }
 
@@ -84,9 +89,11 @@ describe('WorkoutCheckIn', () => {
 
   it('posts photos for a workout the watch recorded', async () => {
     const checkin = { id: 1, username: 'alex', type: 'WORKOUT', date: '2026-12-19', started_at: '2026-12-19T12:00:00Z', posted_at: null }
+
     const { submit } = await takePhotos({
       pending: [checkin], recent: [{ key: 'ride-key', started_at: '2026-12-19T10:00:00Z', type: 'BIKING', minutes: 60, calories: 500, distance: 20 }],
     })
+
     await choose('Workout', /^Cycling · .* · 60 min · 500 kcal · 20 km$/)
     const body = (await submit('Post to friends', '/api/check-ins/1/')).body as FormData
     expect(body.get('workout_key')).toBe('ride-key')

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install start frontend-build build up build-up down shell test preview clean api-install db-up db-down api api-test api-migrate api-check seed-demo
+.PHONY: help install start frontend-build build up build-up down shell lint test preview clean api-install db-up db-down api api-test api-migrate api-check seed-demo
 
 UV_CACHE_DIR ?= /tmp/caloriecomp-uv-cache
 
@@ -30,6 +30,9 @@ down: ## Stop and remove the Docker stack containers
 
 shell: ## Open a shell in the running API container
 	docker compose exec api /bin/sh
+
+lint: ## Check frontend code against the lint rules
+	bun run lint
 
 test: ## Run frontend tests
 	bun run test

@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { localHealthDate } from '@/features/workspace/components/DailyHealth/DailyHealth'
-import WorkspacePage, { AUTO_SYNC_MS } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
+import { localHealthDate } from '@/features/workspace/components/HealthRecords/healthPeriod'
+import { AUTO_SYNC_MS } from '@/features/workspace/pages/WorkspacePage/autoSync'
+import { WorkspacePage } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
 
 function response(data: unknown) {
   return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -24,12 +25,15 @@ describe('WorkspacePage', () => {
       if (path.endsWith('/friends/activity/')) return response({ share_activity: false, friends: [], workouts: [], check_ins: [] })
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
       if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
+
       if (path.includes('/health-data/?')) {
         return response({ results: [{ date: localHealthDate(new Date()), type: 'steps', value: { countSum: '3000' } }] })
       }
+
       if (path.endsWith('/friends/')) return response({ friends: [{ username: 'maya' }] })
       return response({ incoming: [], outgoing: [] })
     })
+
     vi.stubGlobal('fetch', fetchMock)
     render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
     expect(await screen.findByText('jordan')).toBeInTheDocument()
@@ -93,9 +97,11 @@ describe('WorkspacePage', () => {
       if (path.endsWith('/auth/me/')) return response({ username: 'jordan', email: '' })
       if (path.endsWith('/providers/google-health/status/')) return response({ connected: true })
       if (path.endsWith('/providers/google-health/sync/')) return response({ synced_records: 1 })
+
       if (path.includes('/health-data/?')) {
         return response({ results: [{ date: localHealthDate(new Date()), type: 'steps', value: { countSum: '3000' } }] })
       }
+
       if (path.endsWith('/friends/')) return response({ friends: [] })
       return response({ incoming: [], outgoing: [] })
     }))
@@ -120,6 +126,7 @@ describe('WorkspacePage', () => {
       if (path.endsWith('/friends/')) return response({ friends: [] })
       return response({ incoming: [], outgoing: [] })
     })
+
     vi.stubGlobal('fetch', fetchMock)
     render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
     expect(await screen.findByRole('heading', { name: 'Connect Google Health' })).toBeInTheDocument()
@@ -142,6 +149,7 @@ describe('WorkspacePage', () => {
       if (path.endsWith('/friends/')) return response({ friends: [] })
       return response({ incoming: [], outgoing: [] })
     })
+
     vi.stubGlobal('fetch', fetchMock)
     render(<WorkspacePage token="user-token" onSignOut={vi.fn()}/>)
     expect(await screen.findByRole('heading', { name: 'Complete your account' })).toBeInTheDocument()
@@ -172,6 +180,7 @@ describe('automatic sync', () => {
       if (path.endsWith('/friends/')) return response({ friends: [] })
       return response({ incoming: [], outgoing: [] })
     })
+
     vi.stubGlobal('fetch', fetchMock)
     const syncs = () => fetchMock.mock.calls.filter(([path]) => String(path) === '/api/providers/google-health/sync/').length
     return syncs

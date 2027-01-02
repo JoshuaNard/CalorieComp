@@ -1,10 +1,15 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import DailyHealth from './DailyHealth'
+import { DailyHealth } from './DailyHealth'
 
 it('shows active calories and heart rate for each recorded sleep period', () => {
   const date = '2026-12-14'
-  render(<DailyHealth date={date} today={date} earliest="2026-09-16" username="demo" onDateChange={vi.fn()}
+  render(<DailyHealth
+    date={date}
+    today={date}
+    earliest="2026-09-16"
+    username="demo"
+    onDateChange={vi.fn()}
     records={[
       { date, type: 'total-calories', source: 'mock', value: { kcalSum: 300, basalKcal: 100 } },
       { date, type: 'active-energy-burned', value: { kcalSum: 150 } },
@@ -51,7 +56,12 @@ it('shows active calories and heart rate for each recorded sleep period', () => 
 
 it('does not show Google\'s resting-calorie estimate as calories burned', () => {
   const date = '2026-12-24'
-  render(<DailyHealth date={date} today={date} earliest="2026-09-16" username="no-tracker" onDateChange={vi.fn()}
+  render(<DailyHealth
+    date={date}
+    today={date}
+    earliest="2026-09-16"
+    username="no-tracker"
+    onDateChange={vi.fn()}
     records={[{ date, type: 'total-calories', value: { kcalSum: 1849.65 } }]} />)
   expect(screen.queryByText(/1,849/)).not.toBeInTheDocument()
   expect(screen.getByText('No active calories recorded for this day.')).toBeInTheDocument()

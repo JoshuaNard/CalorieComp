@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import './PullToRefresh.css'
 
 /** How far the indicator must travel, in pixels, before letting go starts a refresh. */
-export const PULL_THRESHOLD = 72
+const PULL_THRESHOLD = 72
 const MAX_PULL = 110
 /** Dragging moves the indicator at half speed, so the pull feels weighted. */
 const TOUCH_RESISTANCE = 0.5
@@ -31,7 +31,7 @@ function atTop() {
  * Scrolling past the top of the page refreshes it: pull down and let go on a touch screen,
  * or keep scrolling up with a mouse wheel or trackpad.
  */
-function PullToRefresh({ onRefresh, refreshing = false, disabled = false }: Props) {
+export function PullToRefresh({ onRefresh, refreshing = false, disabled = false }: Props) {
   const [pull, setPull] = useState(0)
   const [input, setInput] = useState<'touch' | 'wheel'>('touch')
   const latest = useRef({ onRefresh, blocked: disabled || refreshing })
@@ -60,12 +60,14 @@ function PullToRefresh({ onRefresh, refreshing = false, disabled = false }: Prop
       if (!touchStart) return
       const dx = event.touches[0].clientX - touchStart.x
       const dy = event.touches[0].clientY - touchStart.y
+
       if (!atTop() || dy <= 0 || Math.abs(dx) > dy) {
         touchStart = null
         touchPull = 0
         setPull(0)
         return
       }
+
       touchPull = Math.min(MAX_PULL, dy * TOUCH_RESISTANCE)
       setPull(touchPull)
     }
@@ -91,6 +93,7 @@ function PullToRefresh({ onRefresh, refreshing = false, disabled = false }: Prop
       wheelTotal += -event.deltaY
       const distance = Math.min(MAX_PULL, wheelTotal * WHEEL_RESISTANCE)
       setPull(distance)
+
       if (distance >= PULL_THRESHOLD) {
         wheelDone = true
         setPull(0)
@@ -103,6 +106,7 @@ function PullToRefresh({ onRefresh, refreshing = false, disabled = false }: Prop
     window.addEventListener('touchend', onTouchEnd)
     window.addEventListener('touchcancel', onTouchEnd)
     window.addEventListener('wheel', onWheel, { passive: true })
+
     return () => {
       clearTimeout(wheelTimer)
       window.removeEventListener('touchstart', onTouchStart)
@@ -118,14 +122,18 @@ function PullToRefresh({ onRefresh, refreshing = false, disabled = false }: Prop
   const label = refreshing ? 'Syncing…' : ready ? 'Release to sync' : input === 'wheel' ? 'Keep scrolling to sync' : 'Pull to sync'
   const offset = refreshing ? PULL_THRESHOLD * 0.6 : pull * 0.6
 
-  return <>
-    <div className={`pull-refresh${visible ? ' pull-refresh-visible' : ''}${refreshing ? ' pull-refresh-active' : ''}`}
-      style={{ transform: `translate(-50%, ${offset}px)` }} aria-hidden="true">
-      <RefreshCw size={16} style={refreshing ? undefined : { transform: `rotate(${(pull / PULL_THRESHOLD) * 270}deg)` }}/>
-      <span>{label}</span>
-    </div>
-    <span className="visually-hidden" role="status">{refreshing ? 'Syncing' : ''}</span>
-  </>
-}
+  return (
+    <>
+      <div
+        className={`pull-refresh${visible ? ' pull-refresh-visible' : ''}${refreshing ? ' pull-refresh-active' : ''}`}
+        style={{ transform: `translate(-50%, ${offset}px)` }}
+        aria-hidden="true"
+      >
+        <RefreshCw size={16} style={refreshing ? undefined : { transform: `rotate(${(pull / PULL_THRESHOLD) * 270}deg)` }}/>
+        <span>{label}</span>
+      </div>
 
-export default PullToRefresh
+      <span className="visually-hidden" role="status">{refreshing ? 'Syncing' : ''}</span>
+    </>
+  )
+}

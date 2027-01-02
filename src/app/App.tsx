@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
-import AuthPage from '@/features/auth/pages/AuthPage/AuthPage'
-import WorkspacePage from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
+import { AuthPage } from '@/features/auth/pages/AuthPage/AuthPage'
+import { WorkspacePage } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
 import { ThemeProvider } from '@/shared/theme/ThemeProvider/ThemeProvider'
 import '@/app/App.css'
 
@@ -12,14 +12,16 @@ const TOKEN_KEY = 'caloriecomp-token'
  */
 function savedToken() {
   const legacy = sessionStorage.getItem(TOKEN_KEY)
+
   if (legacy) {
     localStorage.setItem(TOKEN_KEY, legacy)
     sessionStorage.removeItem(TOKEN_KEY)
   }
+
   return localStorage.getItem(TOKEN_KEY) ?? ''
 }
 
-function App() {
+export function App() {
   const [token, setToken] = useState(savedToken)
 
   const signIn = useCallback((nextToken: string) => {
@@ -33,9 +35,11 @@ function App() {
     setToken('')
   }, [])
 
-  return <ThemeProvider><div className="app-root">
-    {token ? <WorkspacePage token={token} onSignOut={signOut} /> : <AuthPage onAuthenticated={signIn} />}
-  </div></ThemeProvider>
+  return (
+    <ThemeProvider>
+      <div className="app-root">
+        {token ? <WorkspacePage token={token} onSignOut={signOut} /> : <AuthPage onAuthenticated={signIn} />}
+      </div>
+    </ThemeProvider>
+  )
 }
-
-export default App

@@ -1,5 +1,6 @@
 import { Activity, Bike, Dumbbell, Footprints, Mountain, Waves } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import type { WorkoutResults } from './types'
 
 export const WORKOUT_TYPES = [
   { value: 'WORKOUT', label: 'Workout' },
@@ -55,8 +56,10 @@ const dayStart = (date: Date) => new Date(date.getFullYear(), date.getMonth(), d
 export function workoutTimeLabel(value: string, now = new Date()) {
   const date = new Date(value)
   const days = Math.round((dayStart(now) - dayStart(date)) / 86400000)
+
   const day = days === 0 ? 'Today' : days === 1 ? 'Yesterday'
     : days < 180 ? weekDay.format(date) : fullDate.format(date)
+
   return `${day} · ${clock.format(date)}`
 }
 
@@ -73,3 +76,13 @@ export function timeAgo(value: string, now = Date.now()) {
 /** The best known time for a check-in: when its photo was taken, else when it was posted. */
 export const checkinTime = (checkin: { captured_at?: string | null; posted_at: string | null; started_at: string }) =>
   checkin.captured_at ?? checkin.posted_at ?? checkin.started_at
+
+const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
+
+export function workoutSummary(results: WorkoutResults) {
+  return [
+    results.minutes != null && `${decimal.format(results.minutes)} min`,
+    results.calories != null && `${decimal.format(results.calories)} kcal`,
+    results.distance != null && `${decimal.format(results.distance)} km`,
+  ].filter(Boolean).join(' · ')
+}

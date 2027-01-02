@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
+import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
 
 describe('StatusMessage', () => {
   it('announces successful status politely', () => {

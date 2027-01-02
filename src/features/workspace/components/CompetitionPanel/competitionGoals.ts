@@ -9,6 +9,8 @@ export const metrics = [
 ] as const
 export type Metric = typeof metrics[number]
 export type MetricKey = Metric['key']
+/** A single metric, or the score across all of them. */
+export type MetricChoice = MetricKey | 'overall'
 export type GoalKey = Metric['goal']
 export type Goals = Record<GoalKey, number>
 export type MetricTotals = Record<MetricKey, number | null>
@@ -44,7 +46,7 @@ export type SectionKey = typeof viewSections[number]['key']
 export type CompetitionView = {
   sections: SectionKey[]
   feed_scope: 'friends' | 'competitors'
-  metric: MetricKey | 'overall'
+  metric: MetricChoice
 }
 /** Drop section keys this client doesn't know, e.g. when the API is newer than the loaded frontend. */
 export const knownSections = (sections: readonly string[]) =>
