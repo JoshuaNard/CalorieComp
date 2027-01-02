@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import PullToRefresh from './PullToRefresh'
+import { PullToRefresh } from './PullToRefresh'
 
 function drag(distance: number, target: Window | Element = window, dx = 0) {
   fireEvent.touchStart(target, { touches: [{ clientX: 100, clientY: 100 }] })

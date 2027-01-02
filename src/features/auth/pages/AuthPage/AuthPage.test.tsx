@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import AuthPage from '@/features/auth/pages/AuthPage/AuthPage'
+import { AuthPage } from '@/features/auth/pages/AuthPage/AuthPage'
 
 function response(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })

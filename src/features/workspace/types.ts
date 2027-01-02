@@ -1,4 +1,4 @@
-import type { ThemePreference } from '@/shared/theme/ThemeProvider/ThemeProvider'
+import type { ThemePreference } from '@/shared/theme/ThemeProvider/themePreference'
 
 export type ProfileDetails = {
   first_name: string
@@ -13,3 +13,5 @@ export type Account = ProfileDetails & { username: string; needs_username?: bool
 export type FriendRequest = { id: number; username: string }
 export type FriendSummary = { username: string }
 export type HealthRecord = { date: string; type: string; value: Record<string, unknown>; source?: string }
+/** `available` is whether this server is set up for Oura. */
+export type OuraStatus = { available: boolean; connected: boolean; needs_reconnect?: boolean }

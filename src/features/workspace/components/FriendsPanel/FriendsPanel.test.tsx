@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import FriendsPanel from '@/features/workspace/components/FriendsPanel/FriendsPanel'
+import { FriendsPanel } from '@/features/workspace/components/FriendsPanel/FriendsPanel'
 
 describe('FriendsPanel', () => {
   it('submits a username as a friend request', () => {

@@ -3,11 +3,11 @@ import { ArrowUpRight, Check, ChevronRight, RefreshCw, Settings2, SlidersHorizon
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { apiRequest } from '@/shared/api/client'
-import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
+import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
 import type { FriendSummary } from '@/features/workspace/types'
-import WorkoutCheckIn from '@/features/workspace/components/WorkoutCheckIn/WorkoutCheckIn'
-import WorkoutFeed from '@/features/workspace/components/WorkoutFeed/WorkoutFeed'
-import CompetitionCustomize from './CompetitionCustomize'
+import { WorkoutCheckIn } from '@/features/workspace/components/WorkoutCheckIn/WorkoutCheckIn'
+import { WorkoutFeed } from '@/features/workspace/components/WorkoutFeed/WorkoutFeed'
+import { CompetitionCustomize } from './CompetitionCustomize'
 import { DailyPace, Highlights } from './CompetitionInsights'
 import { CompetitorCards, CompetitorDetail } from './Competitors'
 import { ActivityRings, GoalRing } from './GoalRings'
@@ -40,7 +40,7 @@ function preferencesOf(competition: Competition): Preferences {
   }
 }
 
-function CompetitionPanel({ token, username, friends, mockData, onSync, syncing, refreshVersion, onWorkoutChange }: { token: string; username?: string; friends: FriendSummary[]; mockData?: boolean; onSync?: () => Promise<void>; syncing?: boolean; refreshVersion?: number; onWorkoutChange?: () => void }) {
+export function CompetitionPanel({ token, username, friends, mockData, onSync, syncing, refreshVersion, onWorkoutChange }: { token: string; username?: string; friends: FriendSummary[]; mockData?: boolean; onSync?: () => Promise<void>; syncing?: boolean; refreshVersion?: number; onWorkoutChange?: () => void }) {
   const [competition, setCompetition] = useState<Competition | null>(null)
   const [draft, setDraft] = useState<Preferences | null>(null)
   const [selected, setSelected] = useState<MetricKey | 'overall'>('overall')
@@ -413,5 +413,3 @@ function CompetitionPanel({ token, username, friends, mockData, onSync, syncing,
     </section>
   )
 }
-
-export default CompetitionPanel

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@/shared/theme/ThemeProvider/ThemeProvider'
-import ProfileModal from './ProfileModal'
+import { ProfileModal } from './ProfileModal'
 
 describe('ProfileModal', () => {
   it('saves account and personal information through the profile endpoint', async () => {

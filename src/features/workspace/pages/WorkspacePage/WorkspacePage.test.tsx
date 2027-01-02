@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { localHealthDate } from '@/features/workspace/components/DailyHealth/DailyHealth'
-import WorkspacePage, { AUTO_SYNC_MS } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
+import { localHealthDate } from '@/features/workspace/components/HealthRecords/healthPeriod'
+import { AUTO_SYNC_MS } from '@/features/workspace/pages/WorkspacePage/autoSync'
+import { WorkspacePage } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
 
 function response(data: unknown) {
   return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } })

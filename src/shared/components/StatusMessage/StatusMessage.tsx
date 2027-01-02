@@ -3,7 +3,7 @@ import '@/shared/components/StatusMessage/StatusMessage.css'
 
 type Props = { kind: 'success' | 'error'; children: string }
 
-function StatusMessage({ kind, children }: Props) {
+export function StatusMessage({ kind, children }: Props) {
   return (
     <Alert
       className="status-message"
@@ -13,5 +13,3 @@ function StatusMessage({ kind, children }: Props) {
       showIcon={kind === 'success'}/>
   )
 }
-
-export default StatusMessage

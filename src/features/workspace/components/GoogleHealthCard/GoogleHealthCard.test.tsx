@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import GoogleHealthCard from '@/features/workspace/components/GoogleHealthCard/GoogleHealthCard'
+import { GoogleHealthCard } from '@/features/workspace/components/GoogleHealthCard/GoogleHealthCard'
 
 describe('GoogleHealthCard', () => {
   it('offers Google account connection while disconnected', () => {

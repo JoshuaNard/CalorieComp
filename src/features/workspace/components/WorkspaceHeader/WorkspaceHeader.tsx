@@ -1,6 +1,6 @@
 import { Avatar, Badge, Button } from 'antd'
 import { ChevronDown, LogOut, UsersRound } from 'lucide-react'
-import Brand from '@/shared/components/Brand/Brand'
+import { Brand } from '@/shared/components/Brand/Brand'
 import '@/features/workspace/components/WorkspaceHeader/WorkspaceHeader.css'
 
 type Props = {
@@ -12,7 +12,7 @@ type Props = {
   onSignOut: () => void
 }
 
-function WorkspaceHeader({ username, displayName, incomingCount, onOpenFriends, onOpenProfile, onSignOut }: Props) {
+export function WorkspaceHeader({ username, displayName, incomingCount, onOpenFriends, onOpenProfile, onSignOut }: Props) {
   const name = displayName || username
   return (
     <header className="workspace-header">
@@ -67,5 +67,3 @@ function WorkspaceHeader({ username, displayName, incomingCount, onOpenFriends, 
     </header>
   )
 }
-
-export default WorkspaceHeader

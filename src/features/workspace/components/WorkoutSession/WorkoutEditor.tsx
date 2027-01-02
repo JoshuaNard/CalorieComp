@@ -1,6 +1,6 @@
 import { Button, Modal, Popconfirm, Select } from 'antd'
 import { useState } from 'react'
-import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
+import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
 import type { Workout } from '@/features/workspace/components/WorkoutCheckIn/types'
 import { WORKOUT_TYPES } from '@/features/workspace/components/WorkoutCheckIn/workoutDisplay'
 import { toField } from './workoutTimes'
@@ -14,7 +14,7 @@ type Props = {
   onClose: () => void
 }
 
-function WorkoutEditor({ workout, busy, error, onSave, onDelete, onClose }: Props) {
+export function WorkoutEditor({ workout, busy, error, onSave, onDelete, onClose }: Props) {
   const original = { type: workout.type, start: toField(workout.started_at), end: workout.ended_at ? toField(workout.ended_at) : '' }
   const [type, setType] = useState(original.type)
   const [start, setStart] = useState(original.start)
@@ -99,5 +99,3 @@ function WorkoutEditor({ workout, busy, error, onSave, onDelete, onClose }: Prop
     </Modal>
   )
 }
-
-export default WorkoutEditor

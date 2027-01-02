@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import WorkspacePage from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
+import { WorkspacePage } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
 
 function response(data: unknown, status = 200) {
   return new Response(status === 204 ? null : JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })

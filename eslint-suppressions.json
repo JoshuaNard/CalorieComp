@@ -1,25 +1,14 @@
 {
-  "src/app/App.tsx": {
-    "no-restricted-exports": {
-      "count": 1
-    }
-  },
   "src/features/auth/pages/AuthPage/AuthPage.tsx": {
     "@stylistic/max-len": {
       "count": 4
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-restricted-exports": {
-      "count": 1
     }
   },
   "src/features/workspace/components/CompetitionPanel/CompetitionCustomize.tsx": {
     "local/require-test": {
-      "count": 1
-    },
-    "no-restricted-exports": {
       "count": 1
     }
   },
@@ -56,9 +45,6 @@
       "count": 1
     },
     "max-statements": {
-      "count": 1
-    },
-    "no-restricted-exports": {
       "count": 1
     }
   },
@@ -114,16 +100,8 @@
     "max-statements": {
       "count": 1
     },
-    "no-restricted-exports": {
-      "count": 1
-    },
     "react/no-multi-comp": {
       "count": 2
-    }
-  },
-  "src/features/workspace/components/FriendsPanel/FriendsPanel.tsx": {
-    "no-restricted-exports": {
-      "count": 1
     }
   },
   "src/features/workspace/components/FriendsSocial/FriendsSocial.test.tsx": {
@@ -141,16 +119,8 @@
     "max-lines": {
       "count": 1
     },
-    "no-restricted-exports": {
-      "count": 1
-    },
     "react/no-multi-comp": {
       "count": 7
-    }
-  },
-  "src/features/workspace/components/GoogleHealthCard/GoogleHealthCard.tsx": {
-    "no-restricted-exports": {
-      "count": 1
     }
   },
   "src/features/workspace/components/HealthRecords/HealthRecords.tsx": {
@@ -164,9 +134,6 @@
       "count": 1
     },
     "max-statements": {
-      "count": 1
-    },
-    "no-restricted-exports": {
       "count": 1
     }
   },
@@ -189,18 +156,12 @@
     "max-statements": {
       "count": 1
     },
-    "no-restricted-exports": {
-      "count": 1
-    },
     "react/no-multi-comp": {
       "count": 1
     }
   },
   "src/features/workspace/components/OuraCard/OuraCard.tsx": {
     "@stylistic/max-len": {
-      "count": 1
-    },
-    "no-restricted-exports": {
       "count": 1
     }
   },
@@ -214,18 +175,12 @@
     "max-lines-per-function": {
       "count": 1
     },
-    "no-restricted-exports": {
-      "count": 1
-    },
     "react/no-multi-comp": {
       "count": 2
     }
   },
   "src/features/workspace/components/WorkoutCheckIn/CheckInPhotos.tsx": {
     "local/require-test": {
-      "count": 1
-    },
-    "no-restricted-exports": {
       "count": 1
     }
   },
@@ -240,9 +195,6 @@
       "count": 1
     },
     "max-statements": {
-      "count": 1
-    },
-    "no-restricted-exports": {
       "count": 1
     },
     "react-hooks/exhaustive-deps": {
@@ -269,9 +221,6 @@
     },
     "max-statements": {
       "count": 1
-    },
-    "no-restricted-exports": {
-      "count": 1
     }
   },
   "src/features/workspace/components/WorkoutFeed/WorkoutFeed.tsx": {
@@ -284,18 +233,12 @@
     "local/require-test": {
       "count": 1
     },
-    "no-restricted-exports": {
-      "count": 1
-    },
     "react/no-multi-comp": {
       "count": 1
     }
   },
   "src/features/workspace/components/WorkoutSession/WorkoutEditor.tsx": {
     "local/require-test": {
-      "count": 1
-    },
-    "no-restricted-exports": {
       "count": 1
     }
   },
@@ -315,14 +258,6 @@
       "count": 1
     },
     "max-statements": {
-      "count": 1
-    },
-    "no-restricted-exports": {
-      "count": 1
-    }
-  },
-  "src/features/workspace/components/WorkspaceHeader/WorkspaceHeader.tsx": {
-    "no-restricted-exports": {
       "count": 1
     }
   },
@@ -349,9 +284,6 @@
     },
     "max-statements": {
       "count": 1
-    },
-    "no-restricted-exports": {
-      "count": 1
     }
   },
   "src/shared/api/client.ts": {
@@ -362,9 +294,6 @@
   "src/shared/components/Brand/Brand.tsx": {
     "@stylistic/max-len": {
       "count": 1
-    },
-    "no-restricted-exports": {
-      "count": 1
     }
   },
   "src/shared/components/PullToRefresh/PullToRefresh.test.tsx": {
@@ -372,24 +301,9 @@
       "count": 2
     }
   },
-  "src/shared/components/PullToRefresh/PullToRefresh.tsx": {
-    "no-restricted-exports": {
-      "count": 1
-    }
-  },
-  "src/shared/components/StatusMessage/StatusMessage.tsx": {
-    "no-restricted-exports": {
-      "count": 1
-    }
-  },
   "src/shared/theme/ThemeProvider/ThemeProvider.test.tsx": {
     "@stylistic/max-statements-per-line": {
       "count": 1
-    }
-  },
-  "src/shared/theme/ThemeProvider/ThemeProvider.tsx": {
-    "no-restricted-syntax": {
-      "count": 3
     }
   }
 }

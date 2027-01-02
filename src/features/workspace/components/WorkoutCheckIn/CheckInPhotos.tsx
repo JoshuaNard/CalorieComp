@@ -3,7 +3,7 @@ import { Spin } from 'antd'
 import type { CheckIn } from './types'
 import './WorkoutCheckIn.css'
 
-function CheckInPhotos({ token, checkin }: { token: string; checkin: CheckIn }) {
+export function CheckInPhotos({ token, checkin }: { token: string; checkin: CheckIn }) {
   const [photos, setPhotos] = useState<{ front: string; rear: string } | null>(null)
   const [error, setError] = useState(false)
   const [showSelfie, setShowSelfie] = useState(false)
@@ -59,5 +59,3 @@ function CheckInPhotos({ token, checkin }: { token: string; checkin: CheckIn }) 
     </div>
   )
 }
-
-export default CheckInPhotos

@@ -2,32 +2,22 @@ import { Button, Input, Modal, Select } from 'antd'
 import { Bell, BellOff, Dumbbell, ImagePlus, Play, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '@/shared/api/client'
-import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
+import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
 import { disableWorkoutNotifications, enableWorkoutNotifications, notificationStatus, pushSupported } from './workoutNotifications'
 import type { CheckIn, RecentWorkout, WorkoutResults } from './types'
-import { WORKOUT_TYPES, workoutName, workoutTimeLabel } from './workoutDisplay'
-import LiveCamera from './LiveCamera'
+import { WORKOUT_TYPES, workoutName, workoutSummary, workoutTimeLabel } from './workoutDisplay'
+import { LiveCamera } from './LiveCamera'
 import './WorkoutCheckIn.css'
 
 type CapturedPhoto = { file: File; url: string; takenAt: Date }
 type CameraSide = 'rear' | 'front'
-
-const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
-
-export function workoutSummary(results: WorkoutResults) {
-  return [
-    results.minutes != null && `${decimal.format(results.minutes)} min`,
-    results.calories != null && `${decimal.format(results.calories)} kcal`,
-    results.distance != null && `${decimal.format(results.distance)} km`,
-  ].filter(Boolean).join(' · ')
-}
 
 /** One line to choose a workout by: "Running · Today · 6:42 PM · 45 min · 320 kcal". */
 function workoutLabel(type: string, startedAt: string, results?: WorkoutResults | null) {
   return [workoutName(type), workoutTimeLabel(startedAt), results && workoutSummary(results)].filter(Boolean).join(' · ')
 }
 
-function WorkoutCheckIn({ token, refreshVersion, onChange }: {
+export function WorkoutCheckIn({ token, refreshVersion, onChange }: {
   token: string
   refreshVersion?: number
   /** Called after a workout or check-in changes, since both show in the competition. */
@@ -371,5 +361,3 @@ function WorkoutCheckIn({ token, refreshVersion, onChange }: {
     </>
   )
 }
-
-export default WorkoutCheckIn

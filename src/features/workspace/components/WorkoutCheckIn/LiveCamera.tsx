@@ -17,7 +17,7 @@ function cameraError(error: unknown) {
   return error instanceof Error ? error.message : 'Could not open the camera. Try again.'
 }
 
-function LiveCamera({ side, frontPreview, onCapture }: Props) {
+export function LiveCamera({ side, frontPreview, onCapture }: Props) {
   const video = useRef<HTMLVideoElement>(null)
   const stream = useRef<MediaStream | null>(null)
   const [ready, setReady] = useState(false)
@@ -163,5 +163,3 @@ function LiveCamera({ side, frontPreview, onCapture }: Props) {
     </section>
   )
 }
-
-export default LiveCamera

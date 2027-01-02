@@ -3,13 +3,13 @@ import { ArrowLeft, ChevronRight, RefreshCw, Trash2, UsersRound } from 'lucide-r
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { apiRequest } from '@/shared/api/client'
-import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
-import FriendsPanel from '@/features/workspace/components/FriendsPanel/FriendsPanel'
+import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
+import { FriendsPanel } from '@/features/workspace/components/FriendsPanel/FriendsPanel'
 import { ActivityRings, GoalRing } from '@/features/workspace/components/CompetitionPanel/GoalRings'
 import { dateLabel, metrics, number, progress } from '@/features/workspace/components/CompetitionPanel/competitionGoals'
 import type { Goals, MetricTotals } from '@/features/workspace/components/CompetitionPanel/competitionGoals'
 import type { FriendRequest, FriendSummary } from '@/features/workspace/types'
-import CheckInPhotos from '@/features/workspace/components/WorkoutCheckIn/CheckInPhotos'
+import { CheckInPhotos } from '@/features/workspace/components/WorkoutCheckIn/CheckInPhotos'
 import type { CheckIn, WorkoutResults } from '@/features/workspace/components/WorkoutCheckIn/types'
 import { checkinTime, workoutIcon, workoutName, workoutTimeLabel } from '@/features/workspace/components/WorkoutCheckIn/workoutDisplay'
 import './FriendsSocial.css'
@@ -312,7 +312,7 @@ function FriendOverview({ token, username, onBack }: { token: string; username: 
   )
 }
 
-function FriendsSocial({ token, username, friends, incoming, outgoing, busy, onAdd, onRespond }: Props) {
+export function FriendsSocial({ token, username, friends, incoming, outgoing, busy, onAdd, onRespond }: Props) {
   const [tab, setTab] = useState<'Activity' | 'Manage friends'>('Activity')
   const [feed, setFeed] = useState<Feed | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -454,5 +454,3 @@ function FriendsSocial({ token, username, friends, incoming, outgoing, busy, onA
     </section>
   )
 }
-
-export default FriendsSocial

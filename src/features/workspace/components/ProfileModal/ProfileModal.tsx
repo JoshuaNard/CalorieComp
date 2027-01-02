@@ -3,10 +3,10 @@ import { KeyRound, Monitor, Moon, Palette, Sun } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { apiRequest } from '@/shared/api/client'
-import Brand from '@/shared/components/Brand/Brand'
-import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
-import { useTheme } from '@/shared/theme/ThemeProvider/ThemeProvider'
-import type { ThemePreference } from '@/shared/theme/ThemeProvider/ThemeProvider'
+import { Brand } from '@/shared/components/Brand/Brand'
+import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
+import { useTheme } from '@/shared/theme/ThemeProvider/useTheme'
+import type { ThemePreference } from '@/shared/theme/ThemeProvider/themePreference'
 import type { Account, ProfileDetails } from '@/features/workspace/types'
 import './ProfileModal.css'
 
@@ -153,7 +153,7 @@ function AppearanceSection({ token, onSaved }: { token: string; onSaved: (theme:
   )
 }
 
-function ProfileModal({ account, token, onClose, onSave, onPasswordSet, onThemeSaved, setup = false, children }: Props) {
+export function ProfileModal({ account, token, onClose, onSave, onPasswordSet, onThemeSaved, setup = false, children }: Props) {
   const [details, setDetails] = useState<ProfileDetails>({
     first_name: account.first_name ?? '',
     last_name: account.last_name ?? '',
@@ -378,5 +378,3 @@ function ProfileModal({ account, token, onClose, onSave, onPasswordSet, onThemeS
     </Modal>
   )
 }
-
-export default ProfileModal

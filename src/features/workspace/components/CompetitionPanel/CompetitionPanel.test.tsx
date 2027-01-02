@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import CompetitionPanel from './CompetitionPanel'
+import { CompetitionPanel } from './CompetitionPanel'
 
 const days = (values: (number | null)[]) => values.map((steps, index) => ({
   date: `2026-12-${13 + index}`, steps, calories: null, workouts: index === 6 ? 45 : null, sleep: null, distance: null,

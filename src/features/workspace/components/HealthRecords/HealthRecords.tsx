@@ -76,7 +76,7 @@ function axisStep(max: number) {
   return multiple * magnitude
 }
 
-function HealthRecords({ records, endDate, period, onPeriodChange }: Props) {
+export function HealthRecords({ records, endDate, period, onPeriodChange }: Props) {
   const [selectedMetric, setSelectedMetric] = useState<MetricType>()
   const [selectedDate, setSelectedDate] = useState<string>()
   const plotScroller = useRef<HTMLDivElement>(null)
@@ -315,5 +315,3 @@ function HealthRecords({ records, endDate, period, onPeriodChange }: Props) {
     </section>
   )
 }
-
-export default HealthRecords

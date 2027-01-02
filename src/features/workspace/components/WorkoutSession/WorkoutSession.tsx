@@ -2,10 +2,10 @@ import { Button, Modal } from 'antd'
 import { Activity, Flame, Footprints, Heart, Pause, Pencil, Play, Route, Square } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '@/shared/api/client'
-import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
+import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
 import type { Workout } from '@/features/workspace/components/WorkoutCheckIn/types'
 import { timeAgo, workoutName } from '@/features/workspace/components/WorkoutCheckIn/workoutDisplay'
-import WorkoutEditor from './WorkoutEditor'
+import { WorkoutEditor } from './WorkoutEditor'
 import { canResume, elapsedLabel } from './workoutTimes'
 import './WorkoutSession.css'
 
@@ -24,7 +24,7 @@ type Props = {
 }
 
 /** The floating button for the workout in progress, and the screen it opens. */
-function WorkoutSession({ token, refreshVersion, onChange }: Props) {
+export function WorkoutSession({ token, refreshVersion, onChange }: Props) {
   const [workout, setWorkout] = useState<Workout | null>(null)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -268,5 +268,3 @@ function WorkoutSession({ token, refreshVersion, onChange }: Props) {
     </>
   )
 }
-
-export default WorkoutSession

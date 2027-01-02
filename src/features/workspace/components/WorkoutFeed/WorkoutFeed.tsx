@@ -3,8 +3,8 @@ import { ChevronLeft, ChevronRight, Clock, Images, RefreshCw } from 'lucide-reac
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { apiRequest } from '@/shared/api/client'
-import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
-import CheckInPhotos from '@/features/workspace/components/WorkoutCheckIn/CheckInPhotos'
+import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
+import { CheckInPhotos } from '@/features/workspace/components/WorkoutCheckIn/CheckInPhotos'
 import type { CheckIn } from '@/features/workspace/components/WorkoutCheckIn/types'
 import { checkinTime, timeAgo, workoutIcon, workoutName, workoutTimeLabel } from '@/features/workspace/components/WorkoutCheckIn/workoutDisplay'
 import './WorkoutFeed.css'
@@ -79,7 +79,7 @@ function FeedSlide({ checkin, token, own, loadPhotos, position, total }: {
   )
 }
 
-function WorkoutFeed({ token, username, only, refreshVersion, title = 'Workout feed', description }: Props) {
+export function WorkoutFeed({ token, username, only, refreshVersion, title = 'Workout feed', description }: Props) {
   const [posts, setPosts] = useState<CheckIn[] | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -227,5 +227,3 @@ function WorkoutFeed({ token, username, only, refreshVersion, title = 'Workout f
     </section>
   )
 }
-
-export default WorkoutFeed

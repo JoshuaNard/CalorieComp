@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import OuraCard from '@/features/workspace/components/OuraCard/OuraCard'
+import { OuraCard } from '@/features/workspace/components/OuraCard/OuraCard'
 
 describe('OuraCard', () => {
   it('stays hidden when the server is not set up for Oura', () => {

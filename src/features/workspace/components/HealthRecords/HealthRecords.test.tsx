@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { ComponentProps } from 'react'
 import type { HealthPeriod } from '@/features/workspace/components/HealthRecords/healthPeriod'
 import { describe, expect, it } from 'vitest'
-import HealthRecords from '@/features/workspace/components/HealthRecords/HealthRecords'
+import { HealthRecords } from '@/features/workspace/components/HealthRecords/HealthRecords'
 
 function Dashboard({ records }: Pick<ComponentProps<typeof HealthRecords>, 'records'>) {
   const [period, setPeriod] = useState<HealthPeriod>({ days: 7, page: 0 })

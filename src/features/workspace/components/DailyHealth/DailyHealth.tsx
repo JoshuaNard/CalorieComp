@@ -23,10 +23,6 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZ
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 const deviceClock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })
 
-export function localHealthDate(date: Date) {
-  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(value => String(value).padStart(2, '0')).join('-')
-}
-
 function numeric(value: unknown) {
   if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return undefined
   const parsed = Number(value)
@@ -300,7 +296,7 @@ function NightSleep({ sessions }: { sessions: SleepSession[] }) {
   )
 }
 
-export default function DailyHealth({ records, date, earliest, today, username, onDateChange }: {
+export function DailyHealth({ records, date, earliest, today, username, onDateChange }: {
   records: HealthRecord[]; date: string; earliest: string; today: string; username: string; onDateChange: (date: string) => void
 }) {
   const goalKey = `caloriecomp.calorie-goal.${username}`

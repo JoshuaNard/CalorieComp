@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import WorkspaceHeader from '@/features/workspace/components/WorkspaceHeader/WorkspaceHeader'
+import { WorkspaceHeader } from '@/features/workspace/components/WorkspaceHeader/WorkspaceHeader'
 
 describe('WorkspaceHeader', () => {
   it('opens friends and personal profile, and signs out on request', () => {

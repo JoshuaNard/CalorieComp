@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import FriendsSocial from './FriendsSocial'
+import { FriendsSocial } from './FriendsSocial'
 
 const workout = { id: '1-0', username: 'maya', date: '2026-12-19', type: 'RUNNING', minutes: 30, calories: 240, distance: 5 }
 const feed = { share_activity: false, friends: [{ username: 'maya', sharing: true }], workouts: [workout] }

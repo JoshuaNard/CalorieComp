@@ -13,7 +13,7 @@ function rowsOf(view: CompetitionView): Row[] {
   ]
 }
 
-export default function CompetitionCustomize({ open, view, saving, onCancel, onSave }: {
+export function CompetitionCustomize({ open, view, saving, onCancel, onSave }: {
   open: boolean; view: CompetitionView; saving: boolean; onCancel: () => void; onSave: (view: CompetitionView) => void
 }) {
   const [rows, setRows] = useState<Row[]>(() => rowsOf(view))

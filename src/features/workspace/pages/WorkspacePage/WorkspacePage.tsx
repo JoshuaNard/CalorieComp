@@ -1,38 +1,33 @@
 import { Button, Card, Modal, Segmented, Tabs } from 'antd'
-import MetricDashboard from '@/features/workspace/components/MetricDashboard/MetricDashboard'
-import CompetitionPanel from '@/features/workspace/components/CompetitionPanel/CompetitionPanel'
-import DailyHealth, { localHealthDate } from '@/features/workspace/components/DailyHealth/DailyHealth'
+import { MetricDashboard } from '@/features/workspace/components/MetricDashboard/MetricDashboard'
+import { CompetitionPanel } from '@/features/workspace/components/CompetitionPanel/CompetitionPanel'
+import { DailyHealth } from '@/features/workspace/components/DailyHealth/DailyHealth'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiRequestError, apiRequest } from '@/shared/api/client'
-import Brand from '@/shared/components/Brand/Brand'
+import { Brand } from '@/shared/components/Brand/Brand'
 import '@/features/auth/pages/AuthPage/AuthPage.css'
-import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
-import PullToRefresh from '@/shared/components/PullToRefresh/PullToRefresh'
+import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
+import { PullToRefresh } from '@/shared/components/PullToRefresh/PullToRefresh'
 import { disableWorkoutNotifications } from '@/features/workspace/components/WorkoutCheckIn/workoutNotifications'
-import ProfileModal from '@/features/workspace/components/ProfileModal/ProfileModal'
-import FriendsSocial from '@/features/workspace/components/FriendsSocial/FriendsSocial'
-import GoogleHealthCard from '@/features/workspace/components/GoogleHealthCard/GoogleHealthCard'
-import OuraCard from '@/features/workspace/components/OuraCard/OuraCard'
-import type { OuraStatus } from '@/features/workspace/components/OuraCard/OuraCard'
-import { HEALTH_HISTORY_DAYS, healthPeriodRange, shiftHealthDate } from '@/features/workspace/components/HealthRecords/healthPeriod'
+import { ProfileModal } from '@/features/workspace/components/ProfileModal/ProfileModal'
+import { FriendsSocial } from '@/features/workspace/components/FriendsSocial/FriendsSocial'
+import { GoogleHealthCard } from '@/features/workspace/components/GoogleHealthCard/GoogleHealthCard'
+import { OuraCard } from '@/features/workspace/components/OuraCard/OuraCard'
+import { HEALTH_HISTORY_DAYS, healthPeriodRange, localHealthDate, shiftHealthDate } from '@/features/workspace/components/HealthRecords/healthPeriod'
 import type { HealthDateRange, HealthPeriod } from '@/features/workspace/components/HealthRecords/healthPeriod'
-import HealthRecords from '@/features/workspace/components/HealthRecords/HealthRecords'
-import WorkoutSession from '@/features/workspace/components/WorkoutSession/WorkoutSession'
-import WorkspaceHeader from '@/features/workspace/components/WorkspaceHeader/WorkspaceHeader'
-import { useTheme } from '@/shared/theme/ThemeProvider/ThemeProvider'
-import type { Account, FriendRequest, FriendSummary, HealthRecord } from '@/features/workspace/types'
+import { HealthRecords } from '@/features/workspace/components/HealthRecords/HealthRecords'
+import { WorkoutSession } from '@/features/workspace/components/WorkoutSession/WorkoutSession'
+import { WorkspaceHeader } from '@/features/workspace/components/WorkspaceHeader/WorkspaceHeader'
+import { useTheme } from '@/shared/theme/ThemeProvider/useTheme'
+import type { Account, FriendRequest, FriendSummary, HealthRecord, OuraStatus } from '@/features/workspace/types'
+import { AUTO_SYNC_CHECK_MS, AUTO_SYNC_MS } from '@/features/workspace/pages/WorkspacePage/autoSync'
 import '@/features/workspace/health-theme.css'
 import '@/features/workspace/pages/WorkspacePage/WorkspacePage.css'
 
 type Props = { token: string; onSignOut: () => void }
 type Requests = { incoming: FriendRequest[]; outgoing: FriendRequest[] }
 
-/** While the app is open and on screen, sync about this often. */
-export const AUTO_SYNC_MS = 5 * 60 * 1000
-/** How often to check whether an automatic sync is due. */
-const AUTO_SYNC_CHECK_MS = 30 * 1000
-
-function WorkspacePage({ token, onSignOut }: Props) {
+export function WorkspacePage({ token, onSignOut }: Props) {
   // Workout reminder links open the competition tab, where the check-in camera lives.
   const [section, setSection] = useState(() => new URLSearchParams(window.location.search).has('checkin') ? 'competition' : 'overview')
   const [modal, setModal] = useState<'friends' | 'profile' | null>(null)
@@ -561,5 +556,3 @@ function WorkspacePage({ token, onSignOut }: Props) {
     </main>
   )
 }
-
-export default WorkspacePage

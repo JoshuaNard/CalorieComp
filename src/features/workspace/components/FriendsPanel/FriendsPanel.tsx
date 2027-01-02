@@ -13,7 +13,7 @@ type Props = {
   onRespond: (requestId: number, action: 'accept' | 'decline') => Promise<void>
 }
 
-function FriendsPanel({ friends, incoming, outgoing, busy = false, onAdd, onRespond }: Props) {
+export function FriendsPanel({ friends, incoming, outgoing, busy = false, onAdd, onRespond }: Props) {
   const [username, setUsername] = useState('')
 
   async function submit(event: FormEvent) {
@@ -96,5 +96,3 @@ function FriendsPanel({ friends, incoming, outgoing, busy = false, onAdd, onResp
     </section>
   )
 }
-
-export default FriendsPanel

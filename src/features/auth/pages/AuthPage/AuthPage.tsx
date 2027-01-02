@@ -2,8 +2,8 @@ import { Alert, Button, Card, Input } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiRequest } from '@/shared/api/client'
-import Brand from '@/shared/components/Brand/Brand'
-import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
+import { Brand } from '@/shared/components/Brand/Brand'
+import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
 import '@/features/auth/pages/AuthPage/AuthPage.css'
 
 type Props = { onAuthenticated: (token: string) => void }
@@ -27,7 +27,7 @@ const googleSignInErrors: Record<string, string> = {
 
 type AuthResponse = { token: string; username: string }
 
-function AuthPage({ onAuthenticated }: Props) {
+export function AuthPage({ onAuthenticated }: Props) {
   const [mode, setMode] = useState<'login' | 'register'>('register')
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
@@ -242,5 +242,3 @@ function AuthPage({ onAuthenticated }: Props) {
     </main>
   )
 }
-
-export default AuthPage

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import './PullToRefresh.css'
 
 /** How far the indicator must travel, in pixels, before letting go starts a refresh. */
-export const PULL_THRESHOLD = 72
+const PULL_THRESHOLD = 72
 const MAX_PULL = 110
 /** Dragging moves the indicator at half speed, so the pull feels weighted. */
 const TOUCH_RESISTANCE = 0.5
@@ -31,7 +31,7 @@ function atTop() {
  * Scrolling past the top of the page refreshes it: pull down and let go on a touch screen,
  * or keep scrolling up with a mouse wheel or trackpad.
  */
-function PullToRefresh({ onRefresh, refreshing = false, disabled = false }: Props) {
+export function PullToRefresh({ onRefresh, refreshing = false, disabled = false }: Props) {
   const [pull, setPull] = useState(0)
   const [input, setInput] = useState<'touch' | 'wheel'>('touch')
   const latest = useRef({ onRefresh, blocked: disabled || refreshing })
@@ -137,5 +137,3 @@ function PullToRefresh({ onRefresh, refreshing = false, disabled = false }: Prop
     </>
   )
 }
-
-export default PullToRefresh

@@ -4,7 +4,7 @@ import '@/features/workspace/components/GoogleHealthCard/GoogleHealthCard.css'
 
 type Props = { connected: boolean; busy?: boolean; onConnect: () => void; onSync: () => void; syncLabel?: string }
 
-function GoogleHealthCard({ connected, busy = false, onConnect, onSync, syncLabel = 'Sync last 7 days' }: Props) {
+export function GoogleHealthCard({ connected, busy = false, onConnect, onSync, syncLabel = 'Sync last 7 days' }: Props) {
   return (
     <Card
       className="feature-card provider-card"
@@ -30,5 +30,3 @@ function GoogleHealthCard({ connected, busy = false, onConnect, onSync, syncLabe
     </Card>
   )
 }
-
-export default GoogleHealthCard

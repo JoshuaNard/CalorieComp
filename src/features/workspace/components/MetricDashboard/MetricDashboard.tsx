@@ -30,7 +30,7 @@ function numericFields(value: unknown) {
 const fieldLabel = (field: string) => field.split('.').map(label).join(' / ')
 const display = (value: unknown) => numeric(value) ? Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(value)
 
-export default function MetricDashboard({ token, records, date, today, onRecords, onSections, onDateChange }: Props) {
+export function MetricDashboard({ token, records, date, today, onRecords, onSections, onDateChange }: Props) {
   const [preferences, setPreferences] = useState<Preferences | null>(null)
   const [draft, setDraft] = useState<Widget[] | null>(null)
   const [sections, setSections] = useState<string[]>([])

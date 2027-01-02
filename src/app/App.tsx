@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
-import AuthPage from '@/features/auth/pages/AuthPage/AuthPage'
-import WorkspacePage from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
+import { AuthPage } from '@/features/auth/pages/AuthPage/AuthPage'
+import { WorkspacePage } from '@/features/workspace/pages/WorkspacePage/WorkspacePage'
 import { ThemeProvider } from '@/shared/theme/ThemeProvider/ThemeProvider'
 import '@/app/App.css'
 
@@ -21,7 +21,7 @@ function savedToken() {
   return localStorage.getItem(TOKEN_KEY) ?? ''
 }
 
-function App() {
+export function App() {
   const [token, setToken] = useState(savedToken)
 
   const signIn = useCallback((nextToken: string) => {
@@ -43,5 +43,3 @@ function App() {
     </ThemeProvider>
   )
 }
-
-export default App

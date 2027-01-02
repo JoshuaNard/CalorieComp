@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ThemeProvider, useTheme } from '@/shared/theme/ThemeProvider/ThemeProvider'
+import { ThemeProvider } from '@/shared/theme/ThemeProvider/ThemeProvider'
+import { useTheme } from '@/shared/theme/ThemeProvider/useTheme'
 
 function Probe() {
   const { preference, resolved, setPreference } = useTheme()

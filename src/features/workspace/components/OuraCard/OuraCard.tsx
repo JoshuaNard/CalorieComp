@@ -1,16 +1,15 @@
 import { Button, Card, Popconfirm, Tag } from 'antd'
+import type { OuraStatus } from '@/features/workspace/types'
 import '@/features/workspace/workspace-card.css'
 import '@/features/workspace/components/GoogleHealthCard/GoogleHealthCard.css'
 import '@/features/workspace/components/OuraCard/OuraCard.css'
 
-/** `available` is whether this server is set up for Oura. */
-export type OuraStatus = { available: boolean; connected: boolean; needs_reconnect?: boolean }
 type Props = {
   status: OuraStatus; busy?: boolean; googleLinked: boolean; syncLabel: string
   onConnect: () => void; onDisconnect: () => void; onSync: () => void
 }
 
-function OuraCard({ status, busy = false, googleLinked, syncLabel, onConnect, onDisconnect, onSync }: Props) {
+export function OuraCard({ status, busy = false, googleLinked, syncLabel, onConnect, onDisconnect, onSync }: Props) {
   if (!status.connected && !status.available) return null
   return (
     <Card
@@ -54,5 +53,3 @@ function OuraCard({ status, busy = false, googleLinked, syncLabel, onConnect, on
     </Card>
   )
 }
-
-export default OuraCard

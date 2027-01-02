@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Workout } from '@/features/workspace/components/WorkoutCheckIn/types'
-import WorkoutSession from './WorkoutSession'
+import { WorkoutSession } from './WorkoutSession'
 import { canResume, elapsedLabel, toField } from './workoutTimes'
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
