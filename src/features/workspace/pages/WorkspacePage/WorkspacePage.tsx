@@ -341,7 +341,10 @@ function WorkspacePage({ token, onSignOut }: Props) {
   const syncLabel = view === 'Day' ? (date === today ? 'Sync today' : 'Sync selected day') : period.page ? 'Sync selected dates' : `Sync last ${period.days} days`
 
   return <main className="workspace-page">
-    <PullToRefresh onRefresh={pullToSync} refreshing={busy} disabled={!connected || modal !== null}/>
+    <PullToRefresh 
+      onRefresh={pullToSync} 
+      refreshing={busy} 
+      disabled={!connected || modal !== null}/>
     <WorkspaceHeader username={account.username} displayName={[account.first_name, account.last_name].filter(Boolean).join(' ')}
       incomingCount={requests.incoming.length} onOpenFriends={openFriends} onOpenProfile={() => setModal('profile')} onSignOut={signOut}/>
     <Modal title="Friends" className="workspace-modal friends-social-modal" width={850} open={modal === 'friends'} footer={null} onCancel={() => setModal(null)} destroyOnHidden>
