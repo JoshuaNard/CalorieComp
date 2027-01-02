@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@/shared/theme/ThemeProvider/ThemeProvider'
-import { ProfileModal } from './ProfileModal'
+import { Profile } from './Profile'
 
-describe('ProfileModal', () => {
+describe('Profile', () => {
   it('saves account and personal information through the profile endpoint', async () => {
     const account = {
       username: 'jordan', first_name: '', last_name: '', email: 'j@example.com',
@@ -14,16 +14,17 @@ describe('ProfileModal', () => {
     const onSave = vi.fn()
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(updated), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
-    render(<ProfileModal
+    render(<Profile
       account={account}
       token="user-token"
       onSave={onSave}
-      onClose={vi.fn()}/>)
+      onSignOut={vi.fn()}/>)
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Jordan' } })
     fireEvent.change(screen.getByLabelText('Date of birth'), { target: { value: '1995-04-15' } })
     fireEvent.change(screen.getByLabelText('Height (cm)'), { target: { value: '178' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }))
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(updated))
+    expect(screen.getByText('Profile saved.')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/me/', expect.objectContaining({
       method: 'PATCH',
       body: JSON.stringify({
@@ -44,11 +45,11 @@ describe('ProfileModal', () => {
     const fetchMock = vi.fn().mockResolvedValue(ok({ has_password: true }))
     vi.stubGlobal('fetch', fetchMock)
     const onPasswordSet = vi.fn()
-    render(<ProfileModal
+    render(<Profile
       account={googleAccount}
       token="user-token"
       onSave={vi.fn()}
-      onClose={vi.fn()}
+      onSignOut={vi.fn()}
       onPasswordSet={onPasswordSet}/>)
     expect(screen.getByRole('heading', { name: 'Set a password' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
@@ -65,11 +66,11 @@ describe('ProfileModal', () => {
   it('asks for the current password before changing an existing one', async () => {
     const fetchMock = vi.fn().mockResolvedValue(ok({ has_password: true }))
     vi.stubGlobal('fetch', fetchMock)
-    render(<ProfileModal
+    render(<Profile
       account={{ ...googleAccount, has_password: true }}
       token="user-token"
       onSave={vi.fn()}
-      onClose={vi.fn()}/>)
+      onSignOut={vi.fn()}/>)
     fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'old-long-password' } })
     fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'new-long-password' } })
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
@@ -85,12 +86,12 @@ describe('ProfileModal', () => {
 
     vi.stubGlobal('fetch', fetchMock)
     const onSave = vi.fn()
-    render(<ProfileModal
+    render(<Profile
       account={{ ...googleAccount, needs_username: true }}
       token="user-token"
       setup
       onSave={onSave}
-      onClose={vi.fn()}/>)
+      onSignOut={vi.fn()}/>)
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'maya-fit' } })
     fireEvent.change(screen.getByLabelText(/Password/), { target: { value: 'a-long-password' } })
     fireEvent.click(screen.getByRole('button', { name: 'Complete setup' }))
@@ -103,11 +104,11 @@ describe('ProfileModal', () => {
     vi.stubGlobal('fetch', fetchMock)
     const onThemeSaved = vi.fn()
     render(<ThemeProvider>
-      <ProfileModal
+      <Profile
         account={googleAccount}
         token="user-token"
         onSave={vi.fn()}
-        onClose={vi.fn()}
+        onSignOut={vi.fn()}
         onThemeSaved={onThemeSaved}/>
     </ThemeProvider>)
     fireEvent.click(screen.getByText('Dark'))
@@ -120,14 +121,29 @@ describe('ProfileModal', () => {
   it('goes back to the previous theme when saving it fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'Server unavailable.' }), { status: 500 })))
     render(<ThemeProvider>
-      <ProfileModal
+      <Profile
         account={googleAccount}
         token="user-token"
         onSave={vi.fn()}
-        onClose={vi.fn()}/>
+        onSignOut={vi.fn()}/>
     </ThemeProvider>)
     fireEvent.click(screen.getByText('Dark'))
     expect(await screen.findByText('Server unavailable.')).toBeInTheDocument()
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+  })
+
+  it('signs out', () => {
+    const onSignOut = vi.fn()
+
+    render(
+      <Profile
+        account={googleAccount}
+        token="user-token"
+        onSave={vi.fn()}
+        onSignOut={onSignOut}/>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(onSignOut).toHaveBeenCalledOnce()
   })
 })

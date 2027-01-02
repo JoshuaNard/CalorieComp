@@ -1,9 +1,8 @@
 import { Button, Input, Modal, Select } from 'antd'
-import { Bell, BellOff, Dumbbell, ImagePlus, Play, RotateCcw } from 'lucide-react'
+import { Dumbbell, ImagePlus, Play, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '@/shared/api/client'
 import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
-import { disableWorkoutNotifications, enableWorkoutNotifications, notificationStatus, pushSupported } from './workoutNotifications'
 import type { CheckIn, RecentWorkout, WorkoutResults } from './types'
 import { WORKOUT_TYPES, workoutName, workoutSummary, workoutTimeLabel } from './workoutDisplay'
 import { LiveCamera } from './LiveCamera'
@@ -17,16 +16,21 @@ function workoutLabel(type: string, startedAt: string, results?: WorkoutResults 
   return [workoutName(type), workoutTimeLabel(startedAt), results && workoutSummary(results)].filter(Boolean).join(' · ')
 }
 
-export function WorkoutCheckIn({ token, refreshVersion, onChange }: {
+type Props = {
   token: string
   refreshVersion?: number
+  /** Whether photos are being taken to begin a workout, rather than for one the watch recorded. */
+  starting: boolean
+  onStartingChange: (starting: boolean) => void
+  /** Whether to open a new check-in by itself. One from a reminder link always opens. */
+  prompt?: boolean
   /** Called after a workout or check-in changes, since both show in the competition. */
   onChange?: () => void
-}) {
+}
+
+/** The camera for beginning a workout or finishing a check-in, and a reminder of any unfinished one. */
+export function WorkoutCheckIn({ token, refreshVersion, starting, onStartingChange, prompt = false, onChange }: Props) {
   const [pending, setPending] = useState<CheckIn[]>([])
-  const [inProgress, setInProgress] = useState(false)
-  // Taking photos to begin a workout, rather than for one the watch recorded.
-  const [starting, setStarting] = useState(false)
   const [current, setCurrent] = useState<CheckIn | null>(null)
   const [front, setFront] = useState<CapturedPhoto | null>(null)
   const [rear, setRear] = useState<CapturedPhoto | null>(null)
@@ -36,10 +40,6 @@ export function WorkoutCheckIn({ token, refreshVersion, onChange }: {
   const [attached, setAttached] = useState<string | null>(null)
   const [caption, setCaption] = useState('')
   const [error, setError] = useState('')
-  const [alertStatus, setAlertStatus] = useState<Awaited<ReturnType<typeof notificationStatus>>>(null)
-  const [alertBusy, setAlertBusy] = useState(false)
-  const [alertOpen, setAlertOpen] = useState(false)
-  const [alertError, setAlertError] = useState('')
   const linkId = useRef(new URLSearchParams(window.location.search).get('checkin'))
   const shown = useRef(new Set<number>())
   // A sync finishing in the background must not open a check-in over the photos being taken.
@@ -50,10 +50,10 @@ export function WorkoutCheckIn({ token, refreshVersion, onChange }: {
     try {
       const result = await apiRequest<{ workout_in_progress?: boolean; pending: CheckIn[]; recent_workouts?: RecentWorkout[] }>('/check-ins/', token)
       setPending(result.pending)
-      setInProgress(result.workout_in_progress === true)
       setRecent(result.recent_workouts ?? [])
       const linked = linkId.current && result.pending.find(item => String(item.id) === linkId.current)
-      const newest = linked || (!result.workout_in_progress && !startingNow.current && result.pending.find(item => !shown.current.has(item.id)))
+      const mayPrompt = prompt && !result.workout_in_progress && !startingNow.current
+      const newest = linked || (mayPrompt && result.pending.find(item => !shown.current.has(item.id)))
 
       if (newest && !shown.current.has(newest.id)) {
         shown.current.add(newest.id)
@@ -66,20 +66,11 @@ export function WorkoutCheckIn({ token, refreshVersion, onChange }: {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load workout check-ins.')
     }
-  }, [token])
+  }, [token, prompt])
 
   useEffect(() => {
     void loadPending()
   }, [loadPending, refreshVersion])
-
-  useEffect(() => {
-    if (!pushSupported()) return
-    let active = true
-    const update = () => notificationStatus(token).then(status => { if (active) setAlertStatus(status) }).catch(() => {})
-    void update()
-    navigator.serviceWorker.ready.then(() => { if (active) void update() })
-    return () => { active = false }
-  }, [token])
 
   useEffect(() => {
     setExerciseType(current?.type)
@@ -111,18 +102,13 @@ export function WorkoutCheckIn({ token, refreshVersion, onChange }: {
     setCurrent(checkin)
   }
 
-  function start() {
-    close()
-    setExerciseType(undefined)
-    setCaption('')
-    setStarting(true)
-  }
-
   function close() {
     setCurrent(null)
-    setStarting(false)
+    onStartingChange(false)
     setFront(null)
     setRear(null)
+    setExerciseType(undefined)
+    setCaption('')
     setError('')
   }
 
@@ -142,7 +128,6 @@ export function WorkoutCheckIn({ token, refreshVersion, onChange }: {
       if (caption.trim()) body.append('caption', caption.trim())
       await apiRequest(current ? `/check-ins/${current.id}/` : '/workouts/', token, { method: 'POST', body })
       if (current) setPending(items => items.filter(item => item.id !== current.id))
-      else setInProgress(true)
       close()
       onChange?.()
     } catch (caught) {
@@ -167,26 +152,6 @@ export function WorkoutCheckIn({ token, refreshVersion, onChange }: {
     }
   }
 
-  async function toggleAlerts() {
-    setAlertBusy(true)
-    setAlertError('')
-
-    try {
-      if (!alertStatus) {
-        setAlertError('Install CalorieComp on your Home Screen to enable workout notifications.')
-        return
-      }
-
-      if (alertStatus.subscribed) await disableWorkoutNotifications(token)
-      else await enableWorkoutNotifications(token, alertStatus)
-      setAlertStatus(await notificationStatus(token))
-    } catch (caught) {
-      setAlertError(caught instanceof Error ? caught.message : 'Could not update notification settings.')
-    } finally {
-      setAlertBusy(false)
-    }
-  }
-
   const bothCaptured = Boolean(front && rear)
   const attachedWorkout = recent.find(item => item.key === attached)
   const typeLocked = Boolean(current?.linked_workout || attachedWorkout)
@@ -198,45 +163,21 @@ export function WorkoutCheckIn({ token, refreshVersion, onChange }: {
 
   return (
     <>
-      {!inProgress && (
-        <Button
-          type="primary"
-          icon={<Play size={16}/>}
-          onClick={start}
-        >
-          Begin workout
-        </Button>
+      {pending.length > 0 && !current && !starting && (
+        <div className="checkin-pending">
+          <span>You have a workout to share.</span>
+
+          <Button
+            size="small"
+            icon={<Dumbbell size={16}/>}
+            onClick={() => open(pending[0])}
+          >
+            Finish check-in
+          </Button>
+        </div>
       )}
 
-      {pending.length > 0 && <Button icon={<Dumbbell size={16}/>} onClick={() => open(pending[0])}>Finish check-in</Button>}
-
-      <Button
-        icon={alertStatus?.subscribed ? <Bell size={16}/> : <BellOff size={16}/>}
-        aria-label="Workout notification settings"
-        title="Workout alerts"
-        onClick={() => { setAlertError(''); setAlertOpen(true) }}/>
-
-      {error && !current && !starting && <span className="checkin-inline-error" role="alert">{error}</span>}
-
-      <Modal
-        title="Workout alerts"
-        className="workspace-modal"
-        open={alertOpen}
-        footer={null}
-        onCancel={() => setAlertOpen(false)}
-      >
-        <p>Get a reminder to capture a front and rear camera photo when a workout is detected. On iPhone, add CalorieComp to your Home Screen and open it there first.</p>
-        {alertError && <StatusMessage kind="error">{alertError}</StatusMessage>}
-
-        <Button
-          type="primary"
-          loading={alertBusy}
-          icon={<Bell size={16}/>}
-          onClick={toggleAlerts}
-        >
-          {alertStatus?.subscribed ? 'Turn off notifications' : 'Enable notifications'}
-        </Button>
-      </Modal>
+      {error && !current && !starting && <p className="checkin-inline-error" role="alert">{error}</p>}
 
       {(current || starting) && (
         <Modal

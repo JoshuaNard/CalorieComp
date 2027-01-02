@@ -1,10 +1,29 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WorkoutCheckIn } from './WorkoutCheckIn'
 
 afterEach(() => {
   vi.restoreAllMocks()
 })
+
+/** Stands in for the page, which has the button that begins a workout. */
+function Harness({ onChange }: { onChange?: () => void }) {
+  const [starting, setStarting] = useState(false)
+
+  return (
+    <>
+      <button type="button" onClick={() => setStarting(true)}>Start</button>
+
+      <WorkoutCheckIn
+        token="token"
+        prompt
+        starting={starting}
+        onStartingChange={setStarting}
+        onChange={onChange}/>
+    </>
+  )
+}
 
 describe('WorkoutCheckIn', () => {
   /** Takes both photos, to begin a workout or for one the watch recorded. */
@@ -32,9 +51,9 @@ describe('WorkoutCheckIn', () => {
     vi.stubGlobal('fetch', fetchMock)
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:photo'), revokeObjectURL: vi.fn() }))
     const onChange = vi.fn()
-    render(<WorkoutCheckIn token="token" onChange={onChange}/>)
+    render(<Harness onChange={onChange}/>)
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/check-ins/', expect.anything()))
-    if (!pending.length) fireEvent.click(screen.getByRole('button', { name: 'Begin workout' }))
+    if (!pending.length) fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     expect(await screen.findByRole('dialog', { name: 'Workout camera' })).toBeInTheDocument()
     expect(getUserMedia).toHaveBeenCalledWith(expect.objectContaining({
       audio: false, video: expect.objectContaining({ facingMode: { exact: 'user' } }),
@@ -83,8 +102,7 @@ describe('WorkoutCheckIn', () => {
     expect(body.get('caption')).toBe('Lunch lap')
     expect(Date.now() - Date.parse(body.get('captured_at') as string)).toBeLessThan(60_000)
     expect((request.headers as Headers).has('Content-Type')).toBe(false)
-    // The workout view takes over while it runs.
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Begin workout' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('posts photos for a workout the watch recorded', async () => {
@@ -112,9 +130,26 @@ describe('WorkoutCheckIn', () => {
       String(input).endsWith('/check-ins/') && !options?.method ? { pending: [{ id: 1, username: 'alex', type: 'WORKOUT', date: '2026-12-19', started_at: '2026-12-19T12:00:00Z', posted_at: null }] } :
         { id: 1, username: 'alex', type: 'WORKOUT', date: '2026-12-19', started_at: '2026-12-19T12:00:00Z', posted_at: null },
     ), { status: 200 })))
-    render(<WorkoutCheckIn token="token"/>)
+    render(<Harness/>)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Take selfie' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(stop).toHaveBeenCalledOnce())
+  })
+
+  it('only reminds about a check-in, without opening it, when not prompting', async () => {
+    const checkin = { id: 1, username: 'alex', type: 'WORKOUT', date: '2026-12-19', started_at: '2026-12-19T12:00:00Z', posted_at: null }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ pending: [checkin] }))))
+
+    render(
+      <WorkoutCheckIn
+        token="token"
+        starting={false}
+        onStartingChange={vi.fn()}/>,
+    )
+
+    const finish = await screen.findByRole('button', { name: 'Finish check-in' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(finish)
+    expect(await screen.findByRole('dialog', { name: 'Workout camera' })).toBeInTheDocument()
   })
 })

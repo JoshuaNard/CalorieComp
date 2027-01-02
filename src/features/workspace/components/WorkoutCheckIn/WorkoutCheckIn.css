@@ -46,3 +46,4 @@
 .checkin-details { display: grid; gap: 10px; margin-top: 14px; }
 .checkin-details .checkin-type-field { margin-top: 0; }
 .checkin-optional { font-weight: 500; font-size: 12px; color: var(--muted-foreground); margin-left: 4px; }
+.checkin-pending { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font-size: 13px; font-weight: 600; }

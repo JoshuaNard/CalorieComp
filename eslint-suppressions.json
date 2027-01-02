@@ -98,7 +98,7 @@
       "count": 1
     }
   },
-  "src/features/workspace/components/ProfileModal/ProfileModal.tsx": {
+  "src/features/workspace/components/Profile/Profile.tsx": {
     "@stylistic/max-len": {
       "count": 2
     },
@@ -141,10 +141,10 @@
   },
   "src/features/workspace/components/WorkoutCheckIn/WorkoutCheckIn.tsx": {
     "@stylistic/max-len": {
-      "count": 2
+      "count": 1
     },
     "@stylistic/max-statements-per-line": {
-      "count": 5
+      "count": 1
     },
     "max-lines": {
       "count": 1

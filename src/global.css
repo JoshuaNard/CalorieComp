@@ -38,6 +38,8 @@
   --hero: #1d2232;
   --hero-2: #242b3d;
   --shadow-color: #18203610;
+
+  --tab-bar-height: 62px;
 }
 
 :root[data-theme='dark'] {

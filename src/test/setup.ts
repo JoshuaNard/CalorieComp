@@ -24,6 +24,8 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 })
 
+vi.stubGlobal('scrollTo', vi.fn())
+
 vi.stubGlobal('ResizeObserver', class implements ResizeObserver {
   observe() {}
   unobserve() {}

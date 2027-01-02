@@ -3,7 +3,7 @@
 .workspace-content {
   width: min(100% - 32px, 1100px);
   margin: 0 auto;
-  padding: 32px 0 48px;
+  padding: 28px 0 calc(var(--tab-bar-height) + 48px + env(safe-area-inset-bottom));
 }
 
 .workspace-content h1 {
@@ -55,14 +55,9 @@
 
 .workspace-overview-heading h1 { margin: 0; }
 
-.friends-social-modal .ant-modal-body { max-height: min(72vh, 760px); overflow-y: auto; }
-
 @media (max-width: 600px) {
-  .workspace-content { width: calc(100% - 20px); padding: 12px 0 28px; }
+  .workspace-content { width: calc(100% - 20px); padding: 12px 0 calc(var(--tab-bar-height) + 32px + env(safe-area-inset-bottom)); }
   .workspace-content h1 { font-size: 24px; }
-  .workspace-content > .ant-tabs .ant-tabs-nav { margin-bottom: 9px; }
-  .workspace-content > .ant-tabs .ant-tabs-tab { padding: 12px 4px; font-size: 15px; font-weight: 600; }
-  .workspace-content > .ant-tabs .ant-tabs-tab + .ant-tabs-tab { margin-left: 22px; }
   /* The tab already names the page, so its big title only takes up space on a phone. */
   .workspace-overview-heading { margin-bottom: 10px; gap: 8px; }
   .workspace-page-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -73,6 +68,4 @@
   .workspace-modal .ant-modal-container { padding: 14px; border-radius: 18px; }
   .workspace-modal .ant-modal-header { margin-bottom: 8px; }
   .workspace-modal .ant-modal-body { max-height: calc(100dvh - 146px); overflow-y: auto; scrollbar-width: thin; }
-  .friends-social-modal .ant-modal-body { max-height: calc(100dvh - 90px); }
-  .friends-social-modal.ant-modal .ant-modal-body { max-height: calc(100dvh - 90px); }
 }

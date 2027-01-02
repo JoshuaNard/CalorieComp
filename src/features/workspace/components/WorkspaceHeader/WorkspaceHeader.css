@@ -1,83 +1,18 @@
+/* Stays at the top, below the pull-to-refresh spinner (900) and dialogs (1000). */
 .workspace-header {
-  height: 72px;
+  position: sticky;
+  z-index: 700;
+  top: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  height: 60px;
   padding: 0 max(24px, calc((100vw - 1080px) / 2));
-  background: var(--card);
   border-bottom: 1px solid var(--border);
-}
-
-.workspace-header .header-user {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--foreground);
-}
-
-.workspace-header .header-icon-button {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  color: var(--muted-foreground);
-}
-
-.workspace-header .header-profile-button {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 4px 8px 4px 4px;
-  border: 0;
-  background: transparent;
-  border-radius: 999px;
-  cursor: pointer;
-  color: var(--foreground);
-  min-width: 0;
-}
-
-.workspace-header .header-profile-button:hover {
-  background: var(--muted);
-}
-
-.workspace-header .header-profile-button:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-.workspace-header .header-profile-button strong {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-}
-
-.workspace-header .user-avatar.ant-avatar {
-  background: var(--secondary);
-  color: var(--foreground);
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.workspace-header .header-profile-chevron {
-  color: var(--muted-foreground);
-  flex-shrink: 0;
+  background: var(--card);
 }
 
 @media (max-width: 600px) {
-  .workspace-header {
-    height: 54px;
-    padding: 0 10px;
-  }
-
-  .workspace-header .header-user { gap: 2px; }
+  .workspace-header { height: 50px; padding: 0 12px; }
   .workspace-header .brand { gap: 7px; font-size: 16px; }
   .workspace-header .brand-mark { width: 30px; height: 30px; border-radius: 9px; }
-  .workspace-header .header-profile-button { padding-right: 4px; }
-  .workspace-header .header-profile-button strong,
-  .workspace-header .header-profile-chevron { display: none; }
-  .workspace-header .header-icon-button { width: 38px; height: 42px; }
 }

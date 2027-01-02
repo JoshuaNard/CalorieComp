@@ -1,5 +1,5 @@
-import { Avatar, Button, Card, Input, InputNumber, Modal, Segmented } from 'antd'
-import { KeyRound, Monitor, Moon, Palette, Sun } from 'lucide-react'
+import { Avatar, Button, Card, Input, InputNumber, Segmented } from 'antd'
+import { KeyRound, LogOut, Monitor, Moon, Palette, Sun } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { apiRequest } from '@/shared/api/client'
@@ -8,17 +8,18 @@ import { StatusMessage } from '@/shared/components/StatusMessage/StatusMessage'
 import { useTheme } from '@/shared/theme/ThemeProvider/useTheme'
 import type { ThemePreference } from '@/shared/theme/ThemeProvider/themePreference'
 import type { Account, ProfileDetails } from '@/features/workspace/types'
-import './ProfileModal.css'
+import './Profile.css'
 
 type Props = {
   account: Account
-  /** Called when the theme is saved, without closing the profile. */
+  /** Called when the theme is saved. */
   onThemeSaved?: (theme: ThemePreference) => void
   token: string
-  onClose: () => void
+  onSignOut: () => void
   onSave: (account: Account) => void
-  /** Called when a password is set or changed, without closing the profile. */
+  /** Called when a password is set or changed. */
   onPasswordSet?: () => void
+  /** Choosing a username after a first Google sign-in, before entering the app. */
   setup?: boolean
   /** Shown under the name, above the profile form. */
   children?: ReactNode
@@ -153,7 +154,7 @@ function AppearanceSection({ token, onSaved }: { token: string; onSaved: (theme:
   )
 }
 
-export function ProfileModal({ account, token, onClose, onSave, onPasswordSet, onThemeSaved, setup = false, children }: Props) {
+export function Profile({ account, token, onSignOut, onSave, onPasswordSet, onThemeSaved, setup = false, children }: Props) {
   const [details, setDetails] = useState<ProfileDetails>({
     first_name: account.first_name ?? '',
     last_name: account.last_name ?? '',
@@ -167,11 +168,13 @@ export function ProfileModal({ account, token, onClose, onSave, onPasswordSet, o
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
 
   async function save(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
     setError('')
+    setSaved(false)
 
     try {
       // Save the optional password first, so a rejected password doesn't leave setup half done.
@@ -182,6 +185,7 @@ export function ProfileModal({ account, token, onClose, onSave, onPasswordSet, o
       })
 
       onSave(result)
+      setSaved(true)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not save your profile.')
     } finally {
@@ -317,6 +321,20 @@ export function ProfileModal({ account, token, onClose, onSave, onPasswordSet, o
         </div>
 
         <p className="personal-profile-note">Personal details are private to your account.</p>
+
+        {!setup && (
+          <>
+            {saved && <StatusMessage kind="success">Profile saved.</StatusMessage>}
+
+            <Button
+              type="primary"
+              htmlType="submit"
+              loading={busy}
+            >
+              Save profile
+            </Button>
+          </>
+        )}
       </form>
     </>
   )
@@ -345,7 +363,7 @@ export function ProfileModal({ account, token, onClose, onSave, onPasswordSet, o
           <Button
             type="text"
             disabled={busy}
-            onClick={onClose}
+            onClick={onSignOut}
           >
             Sign out
           </Button>
@@ -355,19 +373,7 @@ export function ProfileModal({ account, token, onClose, onSave, onPasswordSet, o
   )
 
   return (
-    <Modal
-      className="workspace-modal"
-      title="Your profile"
-      open
-      onCancel={onClose}
-      okText="Save profile"
-      confirmLoading={busy}
-      okButtonProps={{ form: 'personal-profile-form', htmlType: 'submit' }}
-      cancelButtonProps={{ disabled: busy }}
-      mask={{ closable: !busy }}
-      closable={!busy}
-      keyboard={!busy}
-    >
+    <section className="profile-page" aria-label="Your profile">
       {content}
       <AppearanceSection token={token} onSaved={theme => onThemeSaved?.(theme)}/>
 
@@ -375,6 +381,16 @@ export function ProfileModal({ account, token, onClose, onSave, onPasswordSet, o
         account={account}
         token={token}
         onPasswordSet={onPasswordSet}/>
-    </Modal>
+
+      <Button
+        block
+        danger
+        className="profile-sign-out"
+        icon={<LogOut size={16}/>}
+        onClick={onSignOut}
+      >
+        Sign out
+      </Button>
+    </section>
   )
 }
