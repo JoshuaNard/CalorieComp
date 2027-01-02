@@ -1,8 +1,8 @@
-import { Button, Modal, Segmented, Select, Switch } from 'antd'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { Modal, Segmented, Select } from 'antd'
 import { useEffect, useState } from 'react'
-import { knownSections, metrics, viewSections } from './competitionGoals'
-import type { CompetitionView, SectionKey } from './competitionGoals'
+import { knownSections, metrics, viewSections } from '../competitionGoals'
+import type { CompetitionView, SectionKey } from '../competitionGoals'
+import { CustomizeRow } from './CustomizeRow'
 
 type Row = { key: SectionKey; visible: boolean }
 
@@ -13,12 +13,19 @@ function rowsOf(view: CompetitionView): Row[] {
   ]
 }
 
-export function CompetitionCustomize({ open, view, saving, onCancel, onSave }: {
-  open: boolean; view: CompetitionView; saving: boolean; onCancel: () => void; onSave: (view: CompetitionView) => void
-}) {
+type Props = {
+  open: boolean
+  view: CompetitionView
+  saving: boolean
+  onCancel: () => void
+  onSave: (view: CompetitionView) => void
+}
+
+export function CompetitionCustomize({ open, view, saving, onCancel, onSave }: Props) {
   const [rows, setRows] = useState<Row[]>(() => rowsOf(view))
   const [feedScope, setFeedScope] = useState(view.feed_scope)
   const [metric, setMetric] = useState(view.metric)
+
   useEffect(() => {
     if (!open) return
     setRows(rowsOf(view))
@@ -33,6 +40,10 @@ export function CompetitionCustomize({ open, view, saving, onCancel, onSave }: {
       next.splice(index + offset, 0, row)
       return next
     })
+  }
+
+  function toggle(key: SectionKey, visible: boolean) {
+    setRows(current => current.map(row => row.key === key ? { ...row, visible } : row))
   }
 
   return (
@@ -51,36 +62,16 @@ export function CompetitionCustomize({ open, view, saving, onCancel, onSave }: {
         <p className="competition-customize-hint">Turn sections on or off and arrange them in the order you want.</p>
 
         <div className="competition-customize-list">
-          {rows.map((row, index) => {
-            const section = viewSections.find(item => item.key === row.key)!
-            return (
-              <div className={`competition-customize-row ${row.visible ? '' : 'competition-customize-hidden'}`} key={row.key}>
-                <Switch
-                  size="small"
-                  aria-label={`Show ${section.label}`}
-                  checked={row.visible}
-                  onChange={visible => setRows(current => current.map(item => item.key === row.key ? { ...item, visible } : item))}/>
-
-                <div><strong>{section.label}</strong><small>{section.description}</small></div>
-
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={`Move ${section.label} up`}
-                  disabled={index === 0}
-                  icon={<ChevronUp size={16}/>}
-                  onClick={() => move(index, -1)}/>
-
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={`Move ${section.label} down`}
-                  disabled={index === rows.length - 1}
-                  icon={<ChevronDown size={16}/>}
-                  onClick={() => move(index, 1)}/>
-              </div>
-            )
-          })}
+          {rows.map((row, index) => (
+            <CustomizeRow
+              key={row.key}
+              sectionKey={row.key}
+              visible={row.visible}
+              first={index === 0}
+              last={index === rows.length - 1}
+              onToggle={visible => toggle(row.key, visible)}
+              onMove={offset => move(index, offset)}/>
+          ))}
         </div>
 
         <h3>Workout feed shows</h3>

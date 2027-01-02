@@ -1,27 +1,25 @@
-import { metrics } from '@/features/workspace/components/CompetitionPanel/competitionGoals'
-import type { MetricKey } from '@/features/workspace/components/CompetitionPanel/competitionGoals'
-
-type Props = {
+type Props<Key extends string> = {
   label: string
-  selected: MetricKey
-  onSelect: (metric: MetricKey) => void
+  options: readonly { key: Key; name: string }[]
+  selected: Key
+  onSelect: (key: Key) => void
 }
 
-export function MetricFilters({ label, selected, onSelect }: Props) {
+export function MetricFilters<Key extends string>({ label, options, selected, onSelect }: Props<Key>) {
   return (
     <div
       className="competition-filters"
       role="group"
       aria-label={label}
     >
-      {metrics.map(metric => (
+      {options.map(option => (
         <button
-          key={metric.key}
+          key={option.key}
           type="button"
-          aria-pressed={selected === metric.key}
-          onClick={() => onSelect(metric.key)}
+          aria-pressed={selected === option.key}
+          onClick={() => onSelect(option.key)}
         >
-          {metric.name}
+          {option.name}
         </button>
       ))}
     </div>

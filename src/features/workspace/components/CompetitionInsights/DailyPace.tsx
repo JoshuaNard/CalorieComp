@@ -29,6 +29,7 @@ export function DailyPace({ participants, goals, selected, onOpen }: Props) {
 
       <MetricFilters
         label="Daily pace metric"
+        options={metrics}
         selected={metricKey}
         onSelect={setMetricKey}/>
 

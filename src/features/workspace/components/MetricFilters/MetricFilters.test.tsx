@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { metrics } from '@/features/workspace/components/CompetitionPanel/competitionGoals'
 import { MetricFilters } from './MetricFilters'
 
 describe('MetricFilters', () => {
@@ -9,6 +10,7 @@ describe('MetricFilters', () => {
     render(
       <MetricFilters
         label="Pace metric"
+        options={metrics}
         selected="steps"
         onSelect={onSelect}/>,
     )

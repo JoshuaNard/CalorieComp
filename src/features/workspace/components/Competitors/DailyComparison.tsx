@@ -43,6 +43,7 @@ export function DailyComparison({ person, you, goals }: Props) {
 
       <MetricFilters
         label="Daily comparison metric"
+        options={metrics}
         selected={metricKey}
         onSelect={setMetricKey}/>
 
