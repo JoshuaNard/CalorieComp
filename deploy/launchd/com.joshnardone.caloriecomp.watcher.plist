@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Watches Google Health for finished workouts and sends check-in notifications. -->
+<!-- Syncs Google Health and Oura, watches for finished workouts and sends check-in notifications. -->
 <plist version="1.0">
 <dict>
 	<key>Label</key>

@@ -41,12 +41,13 @@ chmod 600 ~/Sites/caloriecomp/caloriecomp.env
 
 Fill in `~/Sites/caloriecomp/caloriecomp.env`:
 
-- Your domain, in `DJANGO_ALLOWED_HOSTS`, `WEB_APP_URL` and `GOOGLE_HEALTH_REDIRECT_URI`.
+- Your domain, in `DJANGO_ALLOWED_HOSTS`, `WEB_APP_URL`, `GOOGLE_HEALTH_REDIRECT_URI` and `OURA_REDIRECT_URI`.
 - `DATABASE_URL`, using the database password.
 - The generated secrets.
 - `WEB_PUSH_SUBJECT`, as a `mailto:` address you check.
 - A `SIGNUP_INVITE_CODE` to give your friends.
 - The Google client ID and secret.
+- The Oura client ID and secret, if anyone wears an Oura Ring (see step 8).
 
 Deploys never create or change this file. Each release links to it.
 
@@ -81,6 +82,13 @@ While the OAuth app is in **Testing**:
 - Add each friend's Google account under **Audience → Test users**.
 - Expect Google's refresh tokens to expire after about 7 days, which means relinking Google Health each week. Publishing the app (with verification for the Health scopes) removes that limit.
 
+### 8. Oura (optional)
+
+Create an API application in [Oura's developer portal](https://cloud.ouraring.com/oauth/applications) with the redirect URI `https://<your domain>/api/providers/oura/callback/`, plus `http://localhost:8000/api/providers/oura/callback/` for development. Under **Scopes**, check only Daily and Workout (both required), plus Heartrate, SpO2 and Heart Health: CalorieComp asks each person for every scope checked there. Put its client ID and secret in `caloriecomp.env`, then restart the API and the watcher. The Oura option stays hidden until both are set.
+
+- Oura limits an application to 10 users until it approves it.
+- Gen3 and newer rings need an active Oura Membership for API access.
+
 ## Deploying
 
 Merge to `main`. CI runs the tests and builds the frontend, and CD deploys that exact build to the Mac. Watch it under the repository's **Actions** tab.
@@ -94,6 +102,7 @@ The first deploy loads the launchd agents (`com.joshnardone.caloriecomp.api`, `.
 | Logs | `tail -f ~/Sites/caloriecomp/logs/api.error.log` (also `watcher.*`, `web.*`, `backup.*`) |
 | Service status | `launchctl print gui/$(id -u)/com.joshnardone.caloriecomp.api \| grep state` |
 | Restart the API | `launchctl kickstart -k gui/$(id -u)/com.joshnardone.caloriecomp.api` |
+| Restart the watcher | `launchctl kickstart -k gui/$(id -u)/com.joshnardone.caloriecomp.watcher` |
 | Active release | `readlink ~/Sites/caloriecomp/current` |
 | Roll back by hand | `ln -sfn ~/Sites/caloriecomp/releases/<older release> ~/Sites/caloriecomp/current`, then restart the API and watcher |
 | Django shell | `cd ~/Sites/caloriecomp/current && DJANGO_SETTINGS_MODULE=config.settings.production .venv/bin/python backend/manage.py shell` |

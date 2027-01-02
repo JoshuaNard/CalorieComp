@@ -5,6 +5,7 @@ from .profile import current_user, set_password
 from .workout_log import end_workout, pause_workout, resume_workout, workout_detail, workout_stats, workouts
 from .social import friend_activity, friend_overview
 from .dashboard import dashboard_preferences, sync_metric
+from .oura import oura_callback, oura_connect, oura_connection
 
 from .views import (
     api_login,
@@ -37,6 +38,9 @@ urlpatterns += [
     path("providers/google-health/callback/", google_health_callback, name="google-health-callback"),
     path("providers/google-health/status/", google_health_status, name="google-health-status"),
     path("providers/google-health/sync/", google_health_sync, name="google-health-sync"),
+    path("providers/oura/", oura_connection, name="oura-connection"),
+    path("providers/oura/connect/", oura_connect, name="oura-connect"),
+    path("providers/oura/callback/", oura_callback, name="oura-callback"),
     path("health-data/", health_data, name="health-data"),
     path("health-dashboard/", dashboard_preferences),
     path("health-dashboard/sync/", sync_metric),

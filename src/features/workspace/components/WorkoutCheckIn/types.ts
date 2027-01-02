@@ -38,7 +38,7 @@ export type CheckIn = {
   linked_workout?: boolean
   results?: WorkoutResults | null
   results_shared?: boolean
-  /** Synced results come from Google Health; manual ones were timed in the app or entered. */
+  /** Synced results include numbers from Google Health or Oura; manual ones were timed in the app or entered. */
   results_source?: 'synced' | 'manual' | null
   caption?: string
 }

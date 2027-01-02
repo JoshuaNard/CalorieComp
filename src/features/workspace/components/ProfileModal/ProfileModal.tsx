@@ -1,7 +1,7 @@
 import { Avatar, Button, Card, Input, InputNumber, Modal, Segmented } from 'antd'
 import { KeyRound, Monitor, Moon, Palette, Sun } from 'lucide-react'
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { apiRequest } from '@/shared/api/client'
 import Brand from '@/shared/components/Brand/Brand'
 import StatusMessage from '@/shared/components/StatusMessage/StatusMessage'
@@ -20,6 +20,8 @@ type Props = {
   /** Called when a password is set or changed, without closing the profile. */
   onPasswordSet?: () => void
   setup?: boolean
+  /** Shown under the name, above the profile form. */
+  children?: ReactNode
 }
 
 const MIN_PASSWORD_LENGTH = 10
@@ -113,7 +115,7 @@ function AppearanceSection({ token, onSaved }: { token: string; onSaved: (theme:
   </section>
 }
 
-function ProfileModal({ account, token, onClose, onSave, onPasswordSet, onThemeSaved, setup = false }: Props) {
+function ProfileModal({ account, token, onClose, onSave, onPasswordSet, onThemeSaved, setup = false, children }: Props) {
   const [details, setDetails] = useState<ProfileDetails>({
     first_name: account.first_name ?? '',
     last_name: account.last_name ?? '',
@@ -150,6 +152,7 @@ function ProfileModal({ account, token, onClose, onSave, onPasswordSet, onThemeS
       <Avatar size={54}>{(details.first_name || account.username).slice(0, 1).toUpperCase()}</Avatar>
       <div><strong>{[details.first_name, details.last_name].filter(Boolean).join(' ') || account.username}</strong><span>@{account.username}</span></div>
     </div>}
+    {children}
     {error && <StatusMessage kind="error">{error}</StatusMessage>}
     <form className="personal-profile-form" id="personal-profile-form" onSubmit={save}>
       {setup && <label htmlFor="profile-username">Username

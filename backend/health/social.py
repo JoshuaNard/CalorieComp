@@ -9,7 +9,7 @@ from .competition import GOAL_LIMITS, METRICS, metric_value, workspace_access_er
 from .models import CompetitionPreferences, HealthRecord, WorkoutCheckIn
 from .checkins import checkin_data, synced_results
 from .friendships import accepted_friends
-from .timed_workouts import timed_minutes
+from .timed_workouts import timed_minute_changes
 from .workouts import workout_key, workout_results, workout_start
 
 
@@ -120,7 +120,7 @@ def friend_overview(request, username):
         if value is not None:
             days[record.recorded_on][metric] = round(value, 2)
             totals[metric] = (totals[metric] or 0) + value
-    for (_, day), minutes in timed_minutes([friend.pk], start, end).items():
+    for (_, day), minutes in timed_minute_changes([friend.pk], start, end).items():
         days[day]["workouts"] = round((days[day]["workouts"] or 0) + minutes, 2)
         totals["workouts"] = (totals["workouts"] or 0) + minutes
 

@@ -50,10 +50,16 @@ def timed_results(checkin):
 
 
 def checkin_data(checkin, results=None, results_shared=True):
-    """Serialize a check-in. Synced results win; timed or entered results fill in until a sync arrives."""
+    """Serialize a check-in. A workout timed in the app keeps its own numbers, and synced results fill in the rest.
+
+    Otherwise synced results win, and entered ones fill in until a sync arrives.
+    """
     source = "synced" if has_results(results) else None
+    timed = timed_results(checkin)
+    if source and timed:
+        results = {name: results[name] if timed[name] is None else timed[name] for name in timed}
     if source is None and results_shared:
-        results = timed_results(checkin) or manual_results(checkin)
+        results = timed or manual_results(checkin)
         source = "manual" if results else None
     return {
         "id": checkin.pk, "username": checkin.user.username, "started_at": checkin.started_at,

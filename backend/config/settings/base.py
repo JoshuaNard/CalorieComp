@@ -112,5 +112,9 @@ GOOGLE_HEALTH_DATA_TYPES = env.list(
     default=["steps", "distance", "active-energy-burned", "sleep"],
 )
 
+OURA_CLIENT_ID = env("OURA_CLIENT_ID", default="")
+OURA_CLIENT_SECRET = env("OURA_CLIENT_SECRET", default="")
+OURA_REDIRECT_URI = env("OURA_REDIRECT_URI", default="http://localhost:8000/api/providers/oura/callback/")
+
 WEB_PUSH_PRIVATE_KEY = env("WEB_PUSH_PRIVATE_KEY", default="")
 WEB_PUSH_SUBJECT = env("WEB_PUSH_SUBJECT", default="")

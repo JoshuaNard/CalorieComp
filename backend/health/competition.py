@@ -8,9 +8,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import CompetitionPreferences, GoogleAccount, GoogleHealthConnection, HealthRecord, WorkoutCheckIn
+from .models import CompetitionPreferences, GoogleAccount, GoogleHealthConnection, HealthRecord, OuraConnection, WorkoutCheckIn
 from .friendships import accepted_friends
-from .timed_workouts import timed_minutes
+from .timed_workouts import timed_minute_changes
 from .workouts import number, workout_minutes
 
 
@@ -91,10 +91,12 @@ def metric_value(record):
 def workspace_access_error(user):
     if GoogleAccount.objects.filter(user=user, needs_username=True).exists():
         return "Complete your CalorieComp account first."
-    linked = GoogleHealthConnection.objects.filter(user=user).exists()
+    linked = (
+        GoogleHealthConnection.objects.filter(user=user).exists() or OuraConnection.objects.filter(user=user).exists()
+    )
     mock_data = settings.DEBUG and HealthRecord.objects.filter(user=user, source=HealthRecord.MOCK_SOURCE).exists()
     if not linked and not mock_data:
-        return "Link Google Health before using CalorieComp."
+        return "Connect Google Health or Oura before using CalorieComp."
     return None
 
 
@@ -161,7 +163,7 @@ def competition(request):
             day_key = (record.user_id, metric, record.recorded_on)
             daily[day_key] = daily.get(day_key, 0) + value
     workout_ids = [user_id for user_id in visible_ids if user_id == request.user.pk or sharing[user_id].share_extended_progress]
-    for (user_id, day), minutes in timed_minutes(workout_ids, start, end).items():
+    for (user_id, day), minutes in timed_minute_changes(workout_ids, start, end).items():
         totals[(user_id, "workouts")] = totals.get((user_id, "workouts"), 0) + minutes
         daily[(user_id, "workouts", day)] = daily.get((user_id, "workouts", day), 0) + minutes
 

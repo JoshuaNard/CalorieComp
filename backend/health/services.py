@@ -14,7 +14,7 @@ from django.utils import timezone
 from google.auth.exceptions import RefreshError
 from google_auth_oauthlib.flow import Flow
 
-from .models import GoogleHealthConnection, HealthRecord
+from .models import GoogleHealthConnection, HealthRecord, OuraConnection
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +117,7 @@ def decrypt_token(token: str) -> str:
     try:
         return _fernet().decrypt(token.encode("ascii")).decode("utf-8")
     except (InvalidToken, ValueError) as exc:
-        raise ValueError("Stored Google Health token could not be decrypted") from exc
+        raise ValueError("Stored token could not be decrypted") from exc
 
 
 def _stored_expiry(expiry):
@@ -367,10 +367,29 @@ def _date_from_sleep(point: dict) -> date | None:
     return None
 
 
-def sync_exercise_sessions(user, access_token, start_day, end_day, *, record_empty_days=True):
+def store_workouts(user, sessions_by_day: dict[date, list[dict]], source: str, *, record_empty_days=True) -> int:
+    """Save each day's workouts and match them to check-ins, prompting for photos of a new one."""
     from .checkins import prompt_for_synced_workout
 
+    # Someone who switched providers keeps the workouts the other one recorded.
+    from_another_source = set(HealthRecord.objects.filter(
+        user=user, data_type="exercise", recorded_on__in=sessions_by_day,
+    ).exclude(source=source).values_list("recorded_on", flat=True))
     stored = 0
+    for day, sessions in sessions_by_day.items():
+        if not sessions and (not record_empty_days or day in from_another_source):
+            continue
+        HealthRecord.objects.update_or_create(
+            user=user, data_type="exercise", recorded_on=day,
+            defaults={"value": {"sessions": sessions}, "source": source},
+        )
+        for session in sessions:
+            prompt_for_synced_workout(user, session)
+        stored += 1
+    return stored
+
+
+def sync_exercise_sessions(user, access_token, start_day, end_day, *, record_empty_days=True):
     sessions_by_day = {
         start_day + timedelta(days=offset): []
         for offset in range((end_day - start_day).days + 1)
@@ -394,25 +413,21 @@ def sync_exercise_sessions(user, access_token, start_day, end_day, *, record_emp
                 continue
         if day in sessions_by_day:
             sessions_by_day[day].append(session)
-    for day, sessions in sessions_by_day.items():
-        if not sessions and not record_empty_days:
-            continue
-        HealthRecord.objects.update_or_create(
-            user=user, data_type="exercise", recorded_on=day,
-            defaults={"value": {"sessions": sessions}, "source": "google_health"},
-        )
-        for session in sessions:
-            prompt_for_synced_workout(user, session)
-        stored += 1
-    return stored
+    return store_workouts(user, sessions_by_day, "google_health", record_empty_days=record_empty_days)
 
 
 # The longest gap a catch-up sync fills, so one sync after a long break can't run too long.
 CATCH_UP_DAYS = 30
+# Oura only uploads sleep when its app is opened, so a night can arrive days after the days around it were synced.
+OURA_RECHECK_DAYS = 7
 
 
 def catch_up_start(user, end_day: date) -> date:
     """The first day to sync so nothing since the last sync is missed: at least yesterday, at most 30 days."""
+    earliest = end_day - timedelta(days=CATCH_UP_DAYS - 1)
+    oura = OuraConnection.objects.filter(user=user).first()
+    if oura:
+        return max(earliest, min(oura.synced_through or earliest, end_day - timedelta(days=OURA_RECHECK_DAYS - 1)))
     connection = GoogleHealthConnection.objects.filter(user=user).first()
     last = connection.synced_through if connection else None
     if last is None:
@@ -421,11 +436,12 @@ def catch_up_start(user, end_day: date) -> date:
         last = HealthRecord.objects.filter(user=user, source="google_health").exclude(
             data_type="exercise",
         ).order_by("-recorded_on").values_list("recorded_on", flat=True).first()
-    earliest = end_day - timedelta(days=CATCH_UP_DAYS - 1)
     return max(earliest, min(last or earliest, end_day - timedelta(days=1)))
 
 
 def sync_daily_health(user, start_day: date, end_day: date) -> int:
+    """Import these days from Oura if it's connected, and otherwise from Google Health."""
+    from .oura_sync import sync_oura
     from .workout_autoend import end_forgotten_workout
     from .workout_stats import refresh_recent_stats
 
@@ -433,10 +449,11 @@ def sync_daily_health(user, start_day: date, end_day: date) -> int:
         raise ValueError("start must be on or before end")
     if (end_day - start_day).days > 89:
         raise ValueError("A sync range cannot exceed 90 days")
-    try:
-        connection = user.google_health_connection
-    except GoogleHealthConnection.DoesNotExist as exc:
-        raise ValueError("No Google Health account is connected") from exc
+    if OuraConnection.objects.filter(user=user).exists():
+        return sync_oura(user, start_day, end_day)
+    connection = GoogleHealthConnection.objects.in_use().filter(user=user).first()
+    if connection is None:
+        raise ValueError("No Google Health account is connected")
 
     # Syncing a few days after a longer gap must not hide the days in between.
     leaves_no_gap = start_day <= catch_up_start(user, end_day)

@@ -75,14 +75,19 @@ def resting_heart_rate(access_token, today) -> int | None:
     return newest[1] if newest else None
 
 
-def end_forgotten_workout(user, access_token) -> Workout | None:
-    """End the user's workout in progress if heart rate shows it is over. Returns it if it ended."""
+def end_forgotten_workout(user, access_token=None) -> Workout | None:
+    """End the user's workout in progress if heart rate shows it is over. Returns it if it ended.
+
+    Without a Google access token only a long pause ends it: Oura's readings are too far apart to judge by.
+    """
     workout = Workout.objects.filter(user=user, ended_at__isnull=True).first()
     now = timezone.now()
     if workout is None:
         return None
     if workout.paused_at:
         return save_end(workout, workout.paused_at) if now - workout.paused_at >= MAX_PAUSE else None
+    if access_token is None:
+        return None
     if now - (workout.resumed_at or workout.started_at) < QUIET_PERIOD:
         return None
     resting = resting_heart_rate(access_token, timezone.localdate())

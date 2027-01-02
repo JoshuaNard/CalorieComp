@@ -10,7 +10,15 @@ class TimestampedModel(models.Model):
         abstract = True
 
 
+class GoogleHealthConnectionQuerySet(models.QuerySet):
+    def in_use(self):
+        """Connections to sync from. Someone who connects Oura gets their data from it instead, so the two never mix."""
+        return self.filter(user__oura_connection__isnull=True)
+
+
 class GoogleHealthConnection(TimestampedModel):
+    objects = GoogleHealthConnectionQuerySet.as_manager()
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -23,6 +31,17 @@ class GoogleHealthConnection(TimestampedModel):
     token_expiry = models.DateTimeField(null=True, blank=True)
     granted_scopes = models.JSONField(default=list)
     # Every day up to this one has been synced; the day itself may have been synced partway through.
+    synced_through = models.DateField(null=True, blank=True)
+
+
+class OuraConnection(TimestampedModel):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="oura_connection")
+    access_token_encrypted = models.TextField()
+    refresh_token_encrypted = models.TextField()
+    token_expiry = models.DateTimeField()
+    # Oura rejected the stored refresh token, so only linking again can restore access.
+    needs_reconnect = models.BooleanField(default=False)
+    # As for Google Health: every day up to this one has been synced.
     synced_through = models.DateField(null=True, blank=True)
 
 

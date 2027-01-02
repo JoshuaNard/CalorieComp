@@ -12,7 +12,9 @@ from rest_framework.response import Response
 
 from .checkins import MATCH_WINDOW, WORKOUT_TYPES, capture_time, normalize_photo, parse_manual
 from .competition import workspace_access_error
-from .models import GoogleHealthConnection, Workout, WorkoutCheckIn
+from .models import GoogleHealthConnection, OuraConnection, Workout, WorkoutCheckIn
+from .oura import access_token_for
+from .oura_sync import refresh_oura_stats
 from .services import authorized_credentials
 from .workout_stats import refresh_stats
 
@@ -231,15 +233,19 @@ def pause_workout(request, workout_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def workout_stats(request, workout_id):
-    """Fetch the latest numbers from the watch. If Google can't be reached, the last ones are returned, marked as such."""
+    """Fetch the latest numbers from the tracker. If its provider can't be reached, the last ones are returned, marked as such."""
     workout = Workout.objects.filter(user=request.user, pk=workout_id).first()
     if workout is None:
         return not_found()
-    connection = GoogleHealthConnection.objects.filter(user=request.user).first()
+    connection = GoogleHealthConnection.objects.in_use().filter(user=request.user).first()
+    uses_oura = OuraConnection.objects.filter(user=request.user).exists()
     failed = False
-    if connection:
+    if connection or uses_oura:
         try:
-            refresh_stats(workout, authorized_credentials(connection).token)
+            if uses_oura:
+                refresh_oura_stats(workout, access_token_for(request.user))
+            else:
+                refresh_stats(workout, authorized_credentials(connection).token)
         except Exception as exc:
             failed = True
             logger.warning("Workout stats failed (%s)", type(exc).__name__)

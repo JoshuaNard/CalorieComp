@@ -12,17 +12,11 @@
   line-height: 1.2;
 }
 
-.workspace-dashboard {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(310px, 0.49fr);
-  align-items: start;
-  gap: 24px;
-}
+.workspace-health-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
-.workspace-dashboard-single { grid-template-columns: minmax(0, 1fr); }
-
-.workspace-health,
-.workspace-sidebar { min-width: 0; }
+.workspace-sources { display: grid; gap: 10px; margin-bottom: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.workspace-sources h3 { margin: 0; font-size: 15px; }
+.workspace-sources .feature-card { margin-bottom: 0; }
 
 .workspace-health-section { margin-top: 32px; }
 .workspace-health-section h2#workspace-health-title {
@@ -49,7 +43,6 @@
 
 @media (max-width: 860px) {
   .workspace-content { max-width: 680px; }
-  .workspace-dashboard { grid-template-columns: minmax(0, 1fr); gap: 18px; }
 }
 
 .workspace-overview-heading {
@@ -75,7 +68,6 @@
   .workspace-page-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
   .workspace-health-section { margin-top: 24px; }
   .workspace-health-section h2#workspace-health-title { font-size: 20px; }
-  .workspace-dashboard { gap: 10px; }
   .privacy-note { font-size: 11px; margin-top: 10px; }
   .workspace-modal.ant-modal { top: 12px; padding-bottom: 12px; }
   .workspace-modal .ant-modal-container { padding: 14px; border-radius: 18px; }

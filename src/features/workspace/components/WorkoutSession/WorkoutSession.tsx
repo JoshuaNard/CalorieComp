@@ -151,8 +151,8 @@ function WorkoutSession({ token, refreshVersion, onChange }: Props) {
             <dd>{value == null ? '–' : <>{format.format(value)} <small>{unit}</small></>}</dd>
           </div>)}
         </dl>
-        <p className="workout-session-note" role="status">{fetching ? 'Syncing with your watch data…' : fetchFailed ? "Couldn't sync just now. Trying again in a minute."
-          : heart ? `From your watch, last heart rate ${timeAgo(heart.latest_at)}.` : 'Numbers appear once your watch syncs.'}</p>
+        <p className="workout-session-note" role="status">{fetching ? 'Syncing your tracker data…' : fetchFailed ? "Couldn't sync just now. Trying again in a minute."
+          : heart ? `From your tracker, last heart rate ${timeAgo(heart.latest_at)}.` : 'Numbers appear once your tracker syncs.'}</p>
         <div className="workout-session-actions">
           {ended ? <>
             {canResume(workout, now) && <Button size="large" icon={<Play size={16}/>} disabled={busy} onClick={() => change('resume/')}>Resume</Button>}

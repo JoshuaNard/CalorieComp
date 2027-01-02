@@ -1,4 +1,4 @@
-"""Competition minutes from workouts timed in the app, when the watch didn't record them."""
+"""Competition minutes from workouts timed in the app, which count instead of the tracker's recording of them."""
 from datetime import datetime, time, timedelta
 
 from django.utils import timezone
@@ -21,34 +21,36 @@ def session_span(session):
     return started, started + timedelta(minutes=workout_minutes(session) or 0)
 
 
-def timed_minutes(user_ids, start_day, end_day):
-    """Map (user_id, day) to minutes of finished timed workouts that no synced workout overlaps.
+def timed_minute_changes(user_ids, start_day, end_day):
+    """Map (user_id, day) to what finished timed workouts change about the minutes counted from synced ones.
 
-    The watch's recording counts instead when there is one, so the same workout never counts twice.
+    Each adds its own minutes and takes away those of any synced workout it overlaps, so the same workout never
+    counts twice. A tracker can catch only part of a workout, like the warm-up before a ring comes off to lift.
     """
-    first = timezone.make_aware(datetime.combine(start_day, time.min))
-    last = timezone.make_aware(datetime.combine(end_day + timedelta(days=1), time.min))
+    # A timed workout just outside these days can still overlap a synced one filed inside them.
+    day = timedelta(days=1)
+    first = timezone.make_aware(datetime.combine(start_day - day, time.min))
+    last = timezone.make_aware(datetime.combine(end_day + 2 * day, time.min))
     timed = list(Workout.objects.filter(
         user_id__in=user_ids, started_at__gte=first, started_at__lt=last, ended_at__isnull=False,
     ))
-    if not timed:
-        return {}
-    spans = {}
-    # Google files a workout under the wearer's local day, which can differ from the server's by one.
+    changes = {}
+    for workout in timed:
+        started_on = timezone.localtime(workout.started_at).date()
+        if start_day <= started_on <= end_day:
+            key = (workout.user_id, started_on)
+            changes[key] = changes.get(key, 0) + workout.minutes
     records = HealthRecord.objects.filter(
-        user_id__in={workout.user_id for workout in timed}, data_type="exercise",
-        recorded_on__range=(start_day - timedelta(days=1), end_day + timedelta(days=1)),
+        user_id__in={workout.user_id for workout in timed}, data_type="exercise", recorded_on__range=(start_day, end_day),
     )
     for record in records:
         sessions = record.value.get("sessions") if isinstance(record.value, dict) else None
         for session in sessions if isinstance(sessions, list) else []:
             span = session_span(session) if isinstance(session, dict) else None
-            if span:
-                spans.setdefault(record.user_id, []).append(span)
-    minutes = {}
-    for workout in timed:
-        if any(start < workout.ended_at and end > workout.started_at for start, end in spans.get(workout.user_id, [])):
-            continue
-        key = (workout.user_id, timezone.localtime(workout.started_at).date())
-        minutes[key] = minutes.get(key, 0) + workout.minutes
-    return minutes
+            if span and any(
+                workout.user_id == record.user_id and span[0] < workout.ended_at and span[1] > workout.started_at
+                for workout in timed
+            ):
+                key = (record.user_id, record.recorded_on)
+                changes[key] = changes.get(key, 0) - (workout_minutes(session) or 0)
+    return changes

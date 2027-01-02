@@ -46,7 +46,7 @@ def dashboard_preferences(request):
         ) or not isinstance(sections, list) or any(section not in SECTIONS for section in sections):
             return Response({"error": "Invalid dashboard configuration."}, status=400)
         preferences, _ = DashboardPreferences.objects.update_or_create(user=request.user, defaults={"widgets": widgets, "sections": sections})
-    connection = GoogleHealthConnection.objects.filter(user=request.user).first()
+    connection = GoogleHealthConnection.objects.in_use().filter(user=request.user).first()
     scopes = connection.granted_scopes if connection else []
     return Response({
         "widgets": preferences.widgets if preferences else DEFAULT_WIDGETS,
@@ -95,7 +95,7 @@ def sync_metric(request):
         return Response({"error": "Invalid date range."}, status=400)
     if not metric or not 0 <= (end - start).days <= 13:
         return Response({"error": "Choose a supported metric and up to 14 days."}, status=400)
-    connection = GoogleHealthConnection.objects.filter(user=request.user).first()
+    connection = GoogleHealthConnection.objects.in_use().filter(user=request.user).first()
     if not connection or metric["scope"] not in connection.granted_scopes:
         return Response({"error": "Google Health permission required."}, status=403)
     data_type = metric["id"]

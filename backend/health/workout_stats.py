@@ -1,4 +1,4 @@
-"""Calories, steps, distance and heart rate from the watch during a workout begun in the app."""
+"""Calories, steps, distance and heart rate from the tracker during a workout begun in the app."""
 from datetime import timedelta
 
 import requests
@@ -43,7 +43,12 @@ def refresh_stats(workout, access_token):
         total = total_between(access_token, data_type, field, value_key, workout.started_at, end)
         stats[name] = round(total / divisor, 2) if total is not None else None
     readings = heart_rate_readings(access_token, workout.started_at, end, page_size=10000)
-    stats["heart_rate"] = None
+    save_stats(workout, stats, readings)
+
+
+def save_stats(workout, totals, readings):
+    """Save the totals along with a summary of the heart rate readings, a map of time to bpm."""
+    stats = {**totals, "heart_rate": None}
     if readings:
         latest = max(readings)
         stats["heart_rate"] = {
@@ -52,7 +57,7 @@ def refresh_stats(workout, access_token):
         }
     stats["updated_at"] = timezone.now().isoformat()
     workout.stats = stats
-    # Only this field, and only for these times: the workout may have changed while Google answered.
+    # Only this field, and only for these times: the workout may have changed while the provider answered.
     Workout.objects.filter(pk=workout.pk, started_at=workout.started_at, ended_at=workout.ended_at).update(stats=stats)
 
 
@@ -61,8 +66,9 @@ def is_fresh(workout):
     return updated is not None and timezone.now() - updated < FRESH_FOR
 
 
-def refresh_recent_stats(user, access_token):
+def refresh_recent_stats(user, access_token, refresh=None):
+    """Update workouts in progress or just ended, from Google Health unless given another way to refresh one."""
     recent = Q(ended_at__isnull=True) | Q(ended_at__gte=timezone.now() - KEEP_UPDATING)
     for workout in Workout.objects.filter(recent, user=user):
         if not is_fresh(workout):
-            refresh_stats(workout, access_token)
+            (refresh or refresh_stats)(workout, access_token)
